@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "BuildSyncRecord": {
+      "title": "BuildSyncRecord",
+      "description": "Real-time moment-by-moment build execution and dependency verification log synced to the authenticated user's email account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the build owner."
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Authenticated user email address associated with the build."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Local project identifier."
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Human-readable Android/Flutter project name."
+        },
+        "buildType": {
+          "type": "string",
+          "enum": ["DEBUG", "RELEASE"],
+          "description": "Build variant type."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["QUEUED", "VERIFYING_DEPS", "BUILDING", "SUCCESS", "FAILED"],
+          "description": "Current lifecycle status of the build."
+        },
+        "currentStepIndex": {
+          "type": "integer",
+          "description": "Zero-based index of the active compilation stage."
+        },
+        "totalSteps": {
+          "type": "integer",
+          "description": "Total number of compilation stages."
+        },
+        "currentStepName": {
+          "type": "string",
+          "description": "Label of the currently executing stage."
+        },
+        "progressPercent": {
+          "type": "integer",
+          "description": "Percentage progress from 0 to 100."
+        },
+        "verifiedDependencies": {
+          "type": "array",
+          "description": "List of verified library coordinates and versions."
+        },
+        "failedDependencies": {
+          "type": "array",
+          "description": "List of dependencies that failed Maven/pub.dev verification."
+        },
+        "recentLogs": {
+          "type": "array",
+          "description": "Chronological snapshot of live compiler and verification output lines."
+        },
+        "errorMessage": {
+          "type": "string",
+          "description": "Real compiler or network error message if the build failed."
+        },
+        "artifactName": {
+          "type": "string",
+          "description": "Generated APK filename."
+        },
+        "artifactSizeBytes": {
+          "type": "integer",
+          "description": "Size of generated APK artifact in bytes."
+        },
+        "artifactSha256": {
+          "type": "string",
+          "description": "SHA-256 digest of the generated APK."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Elapsed real execution time in milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when build started (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest moment-by-moment build update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "userEmail",
+        "projectId",
+        "projectName",
+        "buildType",
+        "status",
+        "currentStepIndex",
+        "totalSteps",
+        "currentStepName",
+        "progressPercent",
+        "verifiedDependencies",
+        "failedDependencies",
+        "recentLogs",
+        "errorMessage",
+        "artifactName",
+        "artifactSizeBytes",
+        "artifactSha256",
+        "durationMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SyncedProject": {
+      "title": "SyncedProject",
+      "description": "Synchronized project summary and build state metadata for a user's workspace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the project owner."
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Authenticated user email address."
+        },
+        "name": {
+          "type": "string",
+          "description": "Project display name."
+        },
+        "packageName": {
+          "type": "string",
+          "description": "Application package/namespace identifier."
+        },
+        "projectType": {
+          "type": "string",
+          "description": "Project language/type identifier."
+        },
+        "targetSdk": {
+          "type": "integer",
+          "description": "Configured Android target SDK API level."
+        },
+        "dependenciesCount": {
+          "type": "integer",
+          "description": "Number of declared library dependencies."
+        },
+        "lastBuildStatus": {
+          "type": "string",
+          "enum": ["NONE", "BUILDING", "SUCCESS", "FAILED"],
+          "description": "Most recent build outcome."
+        },
+        "lastBuildId": {
+          "type": "string",
+          "description": "ID of the most recent BuildSyncRecord."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "userEmail",
+        "name",
+        "packageName",
+        "projectType",
+        "targetSdk",
+        "dependenciesCount",
+        "lastBuildStatus",
+        "lastBuildId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserCloudSettings": {
+      "title": "UserCloudSettings",
+      "description": "Synchronized IDE visual theme, typography, syntax highlighting colors, editor preferences, and custom keymaps scoped per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the settings owner."
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Authenticated user email address."
+        },
+        "themeMode": {
+          "type": "string",
+          "description": "Active IDE theme mode identifier."
+        },
+        "accentColor": {
+          "type": "string",
+          "description": "Selected accent color preset key."
+        },
+        "customAccentHex": {
+          "type": "string",
+          "description": "Custom hex accent override."
+        },
+        "customBgHex": {
+          "type": "string",
+          "description": "Custom hex background override."
+        },
+        "appFont": {
+          "type": "string",
+          "description": "Selected bundled UI font key."
+        },
+        "appTextScale": {
+          "type": "number",
+          "description": "UI text scale multiplier."
+        },
+        "customSyntaxKeywordHex": {
+          "type": "string",
+          "description": "Syntax color for keywords."
+        },
+        "customSyntaxFunctionHex": {
+          "type": "string",
+          "description": "Syntax color for functions."
+        },
+        "customSyntaxStringHex": {
+          "type": "string",
+          "description": "Syntax color for strings."
+        },
+        "customSyntaxCommentHex": {
+          "type": "string",
+          "description": "Syntax color for comments."
+        },
+        "customSyntaxNumberHex": {
+          "type": "string",
+          "description": "Syntax color for numbers."
+        },
+        "editorFontSize": {
+          "type": "integer",
+          "description": "Editor code font size in sp."
+        },
+        "editorKeymap": {
+          "type": "string",
+          "description": "Selected editor keymap preset."
+        },
+        "customKeymapBindings": {
+          "type": "string",
+          "description": "Serialized custom keymap bindings."
+        },
+        "autoTrimWhitespace": {
+          "type": "boolean",
+          "description": "Whether trailing whitespace is trimmed automatically."
+        },
+        "showLineNumbers": {
+          "type": "boolean",
+          "description": "Whether editor gutter line numbers are visible."
+        },
+        "enableFirK2": {
+          "type": "boolean",
+          "description": "Whether Kotlin K2 compiler mode is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "userEmail",
+        "themeMode",
+        "accentColor",
+        "customAccentHex",
+        "customBgHex",
+        "appFont",
+        "appTextScale",
+        "customSyntaxKeywordHex",
+        "customSyntaxFunctionHex",
+        "customSyntaxStringHex",
+        "customSyntaxCommentHex",
+        "customSyntaxNumberHex",
+        "editorFontSize",
+        "editorKeymap",
+        "customKeymapBindings",
+        "autoTrimWhitespace",
+        "showLineNumbers",
+        "enableFirK2",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/builds/{buildId}": {
+      "schema": {
+        "$ref": "#/entities/BuildSyncRecord"
+      },
+      "description": "Real-time build synchronization records scoped per user UID."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/SyncedProject"
+      },
+      "description": "Synced project metadata records scoped per user UID."
+    },
+    "/users/{userId}/settings/{settingDocId}": {
+      "schema": {
+        "$ref": "#/entities/UserCloudSettings"
+      },
+      "description": "Cloud-synced IDE settings and theme preferences scoped per user UID."
+    }
+  }
+}

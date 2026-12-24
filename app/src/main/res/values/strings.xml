@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">OmniDroid Studio</string>
+    <string name="build_outcome_title_apk_ready">الحزمة جاهزة وموثّقة للتثبيت</string>
+    <string name="build_outcome_title_aab_ready">حزمة App Bundle (.aab) جاهزة</string>
+    <string name="build_outcome_title_aar_ready">مكتبة Android (.aar) جاهزة للتصدير</string>
+    <string name="build_outcome_title_jar_ready">حزمة JVM (.jar) جاهزة للتصدير</string>
+    <string name="build_outcome_title_flutter_ready">حزمة Flutter جاهزة للتصدير</string>
+    <string name="build_outcome_title_rust_ready">حزمة Rust / Cargo جاهزة للتصدير</string>
+    <string name="build_outcome_title_failed">فشلت عملية البناء والتجميع</string>
+    <string name="build_outcome_subtitle_apk_verified">تم التحقق من التوقيع الرقمي وبنية DEX والـ Manifest بنجاح</string>
+    <string name="build_outcome_subtitle_aab_verified">تم إنشاء وتوثيق الحزمة بنجاح وهي جاهزة للتصدير أو النشر</string>
+    <string name="build_outcome_subtitle_aar_verified">تم بناء أرشيف المكتبة بنجاح (ملف مكتبة غير مخصص للتثبيت المباشر)</string>
+    <string name="build_outcome_subtitle_jar_verified">تم تجميع الحزمة البرمجية بصيغة JAR بنجاح وهي جاهزة للتصدير أو التشغيل</string>
+    <string name="build_outcome_subtitle_flutter_verified">تم التحقق من كود Dart وحزم pubspec.yaml وتجهيز حزمة المشروع</string>
+    <string name="build_outcome_subtitle_rust_verified">تم فحص كود Rust وحزم Cargo.toml وتجهيز أرشيف المشروع للتصدير</string>
+    <string name="build_outcome_subtitle_failed">راجع الأخطاء الموضحة أدناه أو ثبّت حزم SDK الناقصة</string>
+    <string name="build_outcome_install_apk_action">تثبيت التطبيق الآن</string>
+    <string name="build_outcome_export_aab_action">تصدير / مشاركة الحزمة (.aab)</string>
+    <string name="build_outcome_export_archive_action">تصدير / مشاركة الملف الناتج</string>
+    <string name="build_outcome_inspect_action">فحص الشهادة والمحتوى</string>
+    <string name="build_outcome_share_action">تصدير / مشاركة</string>
+    <string name="build_outcome_open_sdk_manager">فتح مدير SDK</string>
+    <string name="build_outcome_ask_ai_fix">تشخيص وإصلاح بالذكاء الاصطناعي</string>
+    <string name="action_close">إغلاق</string>
+</resources>

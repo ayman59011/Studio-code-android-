@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything unless explicitly allowed below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBuildSyncRecord(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() <= 200 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 120 &&
+             data.buildType in ['DEBUG', 'RELEASE'] &&
+             data.status in ['QUEUED', 'VERIFYING_DEPS', 'BUILDING', 'SUCCESS', 'FAILED'] &&
+             data.currentStepIndex is int && data.currentStepIndex >= 0 && data.currentStepIndex <= 20 &&
+             data.totalSteps is int && data.totalSteps >= 1 && data.totalSteps <= 20 &&
+             data.currentStepName is string && data.currentStepName.size() <= 200 &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             data.verifiedDependencies is list && data.verifiedDependencies.size() <= 50 &&
+               (data.verifiedDependencies.size() == 0 || data.verifiedDependencies[0] is string) &&
+             data.failedDependencies is list && data.failedDependencies.size() <= 50 &&
+               (data.failedDependencies.size() == 0 || data.failedDependencies[0] is string) &&
+             data.recentLogs is list && data.recentLogs.size() <= 100 &&
+               (data.recentLogs.size() == 0 || data.recentLogs[0] is string) &&
+             data.errorMessage is string && data.errorMessage.size() <= 2000 &&
+             data.artifactName is string && data.artifactName.size() <= 200 &&
+             data.artifactSizeBytes is int && data.artifactSizeBytes >= 0 && data.artifactSizeBytes <= 2000000000 &&
+             data.artifactSha256 is string && data.artifactSha256.size() <= 128 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 3600000;
+    }
+
+    function isBuildInProgress(data) {
+      return data.status in ['QUEUED', 'VERIFYING_DEPS', 'BUILDING'];
+    }
+
+    function isBuildLiveProgressUpdate() {
+      return isBuildInProgress(existing()) &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'status',
+               'currentStepIndex',
+               'totalSteps',
+               'currentStepName',
+               'progressPercent',
+               'verifiedDependencies',
+               'failedDependencies',
+               'recentLogs',
+               'errorMessage',
+               'artifactName',
+               'artifactSizeBytes',
+               'artifactSha256',
+               'durationMs',
+               'updatedAt'
+             ]);
+    }
+
+    function isValidSyncedProject(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() <= 200 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 200 &&
+             data.projectType is string && data.projectType.size() >= 1 && data.projectType.size() <= 40 &&
+             data.targetSdk is int && data.targetSdk >= 4 && data.targetSdk <= 60 &&
+             data.dependenciesCount is int && data.dependenciesCount >= 0 && data.dependenciesCount <= 200 &&
+             data.lastBuildStatus in ['NONE', 'BUILDING', 'SUCCESS', 'FAILED'] &&
+             data.lastBuildId is string && data.lastBuildId.size() <= 128;
+    }
+
+    function isProjectSyncUpdate() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'userEmail',
+        'name',
+        'packageName',
+        'projectType',
+        'targetSdk',
+        'dependenciesCount',
+        'lastBuildStatus',
+        'lastBuildId',
+        'updatedAt'
+      ]);
+    }
+
+    match /users/{userId}/builds/{buildId} {
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow get, delete: if isSignedIn() && request.auth.uid == userId && isValidId(buildId);
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(buildId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'userEmail', 'projectId', 'projectName', 'buildType',
+                         'status', 'currentStepIndex', 'totalSteps', 'currentStepName',
+                         'progressPercent', 'verifiedDependencies', 'failedDependencies',
+                         'recentLogs', 'errorMessage', 'artifactName', 'artifactSizeBytes',
+                         'artifactSha256', 'durationMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userEmail', 'projectId', 'projectName', 'buildType',
+                         'status', 'currentStepIndex', 'totalSteps', 'currentStepName',
+                         'progressPercent', 'verifiedDependencies', 'failedDependencies',
+                         'recentLogs', 'errorMessage', 'artifactName', 'artifactSizeBytes',
+                         'artifactSha256', 'durationMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidBuildSyncRecord(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidBuildSyncRecord(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       isValidId(buildId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isBuildLiveProgressUpdate();
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow get, delete: if isSignedIn() && request.auth.uid == userId && isValidId(projectId);
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(projectId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'userEmail', 'name', 'packageName', 'projectType',
+                         'targetSdk', 'dependenciesCount', 'lastBuildStatus', 'lastBuildId',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userEmail', 'name', 'packageName', 'projectType',
+                         'targetSdk', 'dependenciesCount', 'lastBuildStatus', 'lastBuildId',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidSyncedProject(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidSyncedProject(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       isValidId(projectId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isProjectSyncUpdate();
+    }
+
+    function isValidUserCloudSettings(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() <= 200 &&
+             data.themeMode is string && data.themeMode.size() >= 1 && data.themeMode.size() <= 40 &&
+             data.accentColor is string && data.accentColor.size() >= 1 && data.accentColor.size() <= 40 &&
+             data.customAccentHex is string && data.customAccentHex.size() <= 16 &&
+             data.customBgHex is string && data.customBgHex.size() <= 16 &&
+             data.appFont is string && data.appFont.size() >= 1 && data.appFont.size() <= 40 &&
+             data.appTextScale is number && data.appTextScale >= 0.5 && data.appTextScale <= 2.0 &&
+             data.customSyntaxKeywordHex is string && data.customSyntaxKeywordHex.size() <= 16 &&
+             data.customSyntaxFunctionHex is string && data.customSyntaxFunctionHex.size() <= 16 &&
+             data.customSyntaxStringHex is string && data.customSyntaxStringHex.size() <= 16 &&
+             data.customSyntaxCommentHex is string && data.customSyntaxCommentHex.size() <= 16 &&
+             data.customSyntaxNumberHex is string && data.customSyntaxNumberHex.size() <= 16 &&
+             data.editorFontSize is int && data.editorFontSize >= 8 && data.editorFontSize <= 36 &&
+             data.editorKeymap is string && data.editorKeymap.size() >= 1 && data.editorKeymap.size() <= 30 &&
+             data.customKeymapBindings is string && data.customKeymapBindings.size() <= 4000 &&
+             data.autoTrimWhitespace is bool &&
+             data.showLineNumbers is bool &&
+             data.enableFirK2 is bool;
+    }
+
+    match /users/{userId}/settings/{settingDocId} {
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow get, delete: if isSignedIn() && request.auth.uid == userId && isValidId(settingDocId);
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(settingDocId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'userEmail', 'themeMode', 'accentColor', 'customAccentHex',
+                         'customBgHex', 'appFont', 'appTextScale', 'customSyntaxKeywordHex',
+                         'customSyntaxFunctionHex', 'customSyntaxStringHex', 'customSyntaxCommentHex',
+                         'customSyntaxNumberHex', 'editorFontSize', 'editorKeymap',
+                         'customKeymapBindings', 'autoTrimWhitespace', 'showLineNumbers',
+                         'enableFirK2', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userEmail', 'themeMode', 'accentColor', 'customAccentHex',
+                         'customBgHex', 'appFont', 'appTextScale', 'customSyntaxKeywordHex',
+                         'customSyntaxFunctionHex', 'customSyntaxStringHex', 'customSyntaxCommentHex',
+                         'customSyntaxNumberHex', 'editorFontSize', 'editorKeymap',
+                         'customKeymapBindings', 'autoTrimWhitespace', 'showLineNumbers',
+                         'enableFirK2', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserCloudSettings(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(settingDocId) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userEmail', 'themeMode', 'accentColor', 'customAccentHex',
+                         'customBgHex', 'appFont', 'appTextScale', 'customSyntaxKeywordHex',
+                         'customSyntaxFunctionHex', 'customSyntaxStringHex', 'customSyntaxCommentHex',
+                         'customSyntaxNumberHex', 'editorFontSize', 'editorKeymap',
+                         'customKeymapBindings', 'autoTrimWhitespace', 'showLineNumbers',
+                         'enableFirK2', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserCloudSettings(incoming(), userId);
+    }
+  }
+}

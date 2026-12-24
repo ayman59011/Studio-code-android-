@@ -1,0 +1,6 @@
+{
+  "name": "OmniDroid Studio",
+  "description": "Professional on-device Android & Flutter IDE with project templates, multi-language syntax editor, real-time diagnostics, integrated terminal, and APK/AAB build pipeline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
