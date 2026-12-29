@@ -76,6 +76,12 @@ fun CodeEditorView(
     enableAutoComplete: Boolean = true,
     highlightCurrentLine: Boolean = true,
     editorKeymap: String = "DEFAULT",
+    enableWorkspaceAutocomplete: Boolean = true,
+    acceptCompletionOnEnter: Boolean = true,
+    autoCloseBrackets: Boolean = true,
+    smartAutoIndent: Boolean = true,
+    showSymbolBar: Boolean = true,
+    persistEditorCursorState: Boolean = true,
     isEditorActive: Boolean = true,
     onContentChange: (String) -> Unit,
     onJumpToLine: (Int) -> Unit = {},
@@ -86,7 +92,9 @@ fun CodeEditorView(
     val keyboardController = LocalSoftwareKeyboardController.current
     val textToolbar = LocalTextToolbar.current
 
-    val savedViewState = remember(fileId) { EditorViewStateStore.get(fileId) }
+    val savedViewState = remember(fileId, persistEditorCursorState) {
+        if (persistEditorCursorState) EditorViewStateStore.get(fileId) else null
+    }
 
     var textFieldValue by remember(fileId) {
         val initialCursor = (savedViewState?.cursorIndex ?: 0).coerceIn(0, content.length)
@@ -175,8 +183,8 @@ fun CodeEditorView(
             )
         )
 
-    val workspaceSymbols = remember(workspaceFiles, fileId, language, enableAutoComplete) {
-        if (!enableAutoComplete || workspaceFiles.isEmpty()) emptyList()
+    val workspaceSymbols = remember(workspaceFiles, fileId, language, enableAutoComplete, enableWorkspaceAutocomplete) {
+        if (!enableAutoComplete || !enableWorkspaceAutocomplete || workspaceFiles.isEmpty()) emptyList()
         else WorkspaceSymbolIndex.indexSymbols(workspaceFiles, language, excludeFileId = fileId)
     }
 
@@ -711,16 +719,18 @@ fun CodeEditorView(
         val editorVerticalScrollState = rememberScrollState(initial = savedViewState?.verticalScroll ?: 0)
         val editorHorizontalScrollState = rememberScrollState(initial = savedViewState?.horizontalScroll ?: 0)
         val latestCursor by rememberUpdatedState(textFieldValue.selection.start)
-        DisposableEffect(fileId) {
+        DisposableEffect(fileId, persistEditorCursorState) {
             onDispose {
-                EditorViewStateStore.put(
-                    fileId,
-                    EditorViewStateStore.State(
-                        cursorIndex = latestCursor,
-                        verticalScroll = editorVerticalScrollState.value,
-                        horizontalScroll = editorHorizontalScrollState.value
+                if (persistEditorCursorState) {
+                    EditorViewStateStore.put(
+                        fileId,
+                        EditorViewStateStore.State(
+                            cursorIndex = latestCursor,
+                            verticalScroll = editorVerticalScrollState.value,
+                            horizontalScroll = editorHorizontalScrollState.value
+                        )
                     )
-                )
+                }
             }
         }
         val lineSpacingSp = (fontSize + 6).sp
@@ -912,6 +922,7 @@ fun CodeEditorView(
                         // Intercept soft-keyboard Enter (IME inserts '\n') when VSCode-like popup is active
                         val isSoftEnterInsert = singleInsertedChar == '\n'
                         if (isSoftEnterInsert &&
+                            acceptCompletionOnEnter &&
                             enableAutoComplete &&
                             autocompleteItems.isNotEmpty() &&
                             prevCursor != dismissedAtCursor
@@ -925,7 +936,7 @@ fun CodeEditorView(
                         }
 
                         // Smart auto-indent when Enter is pressed outside autocomplete
-                        if (isSoftEnterInsert) {
+                        if (isSoftEnterInsert && smartAutoIndent) {
                             val (indentedText, newCursor) = EditorSmartEditing.applySmartNewline(prevText, prevCursor)
                             historyStack.add(prevText)
                             if (historyStack.size > 100) historyStack.removeAt(0)
@@ -938,7 +949,7 @@ fun CodeEditorView(
                         }
 
                         // Auto-pair brackets and quotes
-                        if (singleInsertedChar != null) {
+                        if (autoCloseBrackets && singleInsertedChar != null) {
                             val paired = EditorSmartEditing.applyAutoPair(prevText, prevCursor, singleInsertedChar)
                             if (paired != null) {
                                 val (pairedText, newCursor) = paired
@@ -1055,7 +1066,13 @@ fun CodeEditorView(
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && enableAutoComplete && autocompleteItems.isNotEmpty() && cursorIndex != dismissedAtCursor) {
                                 when (event.key) {
-                                    Key.Enter, Key.NumPadEnter, Key.Tab -> {
+                                    Key.Enter, Key.NumPadEnter -> {
+                                        if (!acceptCompletionOnEnter) return@onPreviewKeyEvent false
+                                        val idx = selectedSuggestionIndex.coerceIn(0, autocompleteItems.lastIndex)
+                                        applyCompletion(autocompleteItems[idx])
+                                        true
+                                    }
+                                    Key.Tab -> {
                                         val idx = selectedSuggestionIndex.coerceIn(0, autocompleteItems.lastIndex)
                                         applyCompletion(autocompleteItems[idx])
                                         true
@@ -1097,21 +1114,23 @@ fun CodeEditorView(
         }
 
         // Floating Programmer Symbol Bar for Mobile Typing
-        EditorSymbolBar(
-            language = language,
-            theme = theme,
-            onInsertSymbol = { sym ->
-                val currentText = textFieldValue.text
-                val insertIndex = cursorIndex.coerceIn(0, currentText.length)
-                val newText = currentText.substring(0, insertIndex) + sym + currentText.substring(insertIndex)
-                historyStack.add(currentText)
-                if (historyStack.size > 100) historyStack.removeAt(0)
-                lastUndoCommitTimeMs = System.currentTimeMillis()
-                lastDispatchedText = newText
-                textFieldValue = TextFieldValue(newText, TextRange(insertIndex + sym.length))
-                onContentChange(newText)
-            }
-        )
+        if (showSymbolBar) {
+            EditorSymbolBar(
+                language = language,
+                theme = theme,
+                onInsertSymbol = { sym ->
+                    val currentText = textFieldValue.text
+                    val insertIndex = cursorIndex.coerceIn(0, currentText.length)
+                    val newText = currentText.substring(0, insertIndex) + sym + currentText.substring(insertIndex)
+                    historyStack.add(currentText)
+                    if (historyStack.size > 100) historyStack.removeAt(0)
+                    lastUndoCommitTimeMs = System.currentTimeMillis()
+                    lastDispatchedText = newText
+                    textFieldValue = TextFieldValue(newText, TextRange(insertIndex + sym.length))
+                    onContentChange(newText)
+                }
+            )
+        }
     }
 }
 }

@@ -54,7 +54,10 @@ enum class SettingsSubScreen {
     PACKAGES,
     PROJECT,
     BUILD_RUN,
+    TERMINAL,
     GIT,
+    DIAGNOSTICS_PRIVACY,
+    LANGUAGE_ACCESSIBILITY,
     ABOUT
 }
 
@@ -313,14 +316,32 @@ fun SettingsScreen(
                             )
                             IosSettingRow(
                                 title = "البناء والتشغيل",
-                                subtitle = "خيارات AAPT2، التثبيت التلقائي، ومسارات المعالجة",
+                                subtitle = "خيارات AAPT2، البناء التزايدي، تعارض الحزم، ومسارات المعالجة",
                                 onClick = { currentSubScreen = SettingsSubScreen.BUILD_RUN },
+                                showChevron = true
+                            )
+                            IosSettingRow(
+                                title = "الطرفية والسجلات",
+                                subtitle = "حجم خط الطرفية، حد الذاكرة للسجل، والتمرير التلقائي",
+                                onClick = { currentSubScreen = SettingsSubScreen.TERMINAL },
                                 showChevron = true
                             )
                             IosSettingRow(
                                 title = "التحكم في المصدر Git",
                                 subtitle = "الاسم، البريد، وعمق الاستنساخ",
                                 onClick = { currentSubScreen = SettingsSubScreen.GIT },
+                                showChevron = true
+                            )
+                            IosSettingRow(
+                                title = "التشخيص والأمان والخصوصية",
+                                subtitle = "تقارير الأعطال المحلية، الوضع دون اتصال، وإدارة التقارير المحفوظة",
+                                onClick = { currentSubScreen = SettingsSubScreen.DIAGNOSTICS_PRIVACY },
+                                showChevron = true
+                            )
+                            IosSettingRow(
+                                title = "اللغة والأداء البصري",
+                                subtitle = "لغة الواجهة وتقليل الحركات والانتقالات",
+                                onClick = { currentSubScreen = SettingsSubScreen.LANGUAGE_ACCESSIBILITY },
                                 showChevron = true
                             )
                             IosSettingRow(
@@ -1072,6 +1093,98 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    item {
+                        Text("التحرير الذكي والإكمال التلقائي (VSCode)", color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        IosGroupCard {
+                            IosSettingRow(
+                                title = "قبول الاقتراح بزر Enter",
+                                subtitle = "اعتماد الاقتراح المحدد مباشرة عند الضغط على Enter أو Tab",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.acceptCompletionOnEnter,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(acceptCompletionOnEnter = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "الإكمال التلقائي العابر للملفات",
+                                subtitle = "فهرسة كلاسات المشروع وموارد R.id/R.string تلقائياً",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.enableWorkspaceAutocomplete,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(enableWorkspaceAutocomplete = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "المسافة البادئة الذكية عند Enter",
+                                subtitle = "محاذاة الأسطر تلقائياً بعد { و ( و [",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.smartAutoIndent,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(smartAutoIndent = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "إظهار شريط الرموز البرمجية السفلية",
+                                subtitle = "شريط الاختصارات السريعة للكتابة باللمس أسفل المحرر",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.showSymbolBar,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(showSymbolBar = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "حفظ موضع المؤشر والتمرير",
+                                subtitle = "العودة لنفس السطر والموضع عند التبديل بين التبويبات",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.persistEditorCursorState,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(persistEditorCursorState = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "إكمال تلقائي للغة Dart / Flutter",
+                                subtitle = "اقتراح Widgets والدوال والرموز المحلية لملفات .dart",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.dartCodeCompletion,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(dartCodeCompletion = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "إكمال تلقائي لملفات XML",
+                                subtitle = "اقتراح وسوم Android وخصائص android: والموارد @string/@id",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.xmlCodeCompletion,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(xmlCodeCompletion = checked) }
+                                        }
+                                    )
+                                },
+                                showDivider = false
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1372,6 +1485,50 @@ fun SettingsScreen(
                             )
                         }
                     }
+
+                    item {
+                        Text("البناء التزايدي والحزم", color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        IosGroupCard {
+                            IosSettingRow(
+                                title = "تفعيل كاش البناء التزايدي (SHA-256)",
+                                subtitle = "تتبع الملفات المعدّلة وتحديد المراحل المتأثرة فقط أثناء البناء",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.enableIncrementalBuildCache,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(enableIncrementalBuildCache = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "كشف تعارض إصدارات Maven",
+                                subtitle = "عرض تحذيرات واقتراح أحدث إصدار عند تعارض الحزم المتعدية",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.enableDependencyConflictCheck,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(enableDependencyConflictCheck = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "وضع التحقق دون اتصال فقط (Offline Maven)",
+                                subtitle = "الاعتماد على ذاكرة maven_cache المحلية دون اتصال بالشبكة",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.offlineMavenOnly,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(offlineMavenOnly = checked) }
+                                        }
+                                    )
+                                },
+                                showDivider = false
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1659,6 +1816,256 @@ fun SettingsScreen(
                     coordinator = effectiveGitHubCoordinator,
                     onDismiss = { showGitHubAuth = false }
                 )
+            }
+        }
+
+        SettingsSubScreen.TERMINAL -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(theme.background)
+                    .statusBarsPadding()
+                    .imePadding()
+            ) {
+                IosTopBar(
+                    title = "الطرفية والسجلات",
+                    onBackClick = { currentSubScreen = SettingsSubScreen.MAIN }
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = bottomBarClearance + 24.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        IosGroupCard {
+                            IosSettingRow(
+                                title = "حجم خط الطرفية",
+                                subtitle = "${settings.terminalFontSize} sp",
+                                trailing = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        listOf(10, 12, 14, 16).forEach { sz ->
+                                            val isSel = settings.terminalFontSize == sz
+                                            Surface(
+                                                onClick = {
+                                                    settingsManager.updateSettings { it.copy(terminalFontSize = sz) }
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (isSel) theme.accent else IosColors.Surface,
+                                                modifier = Modifier.padding(horizontal = 3.dp)
+                                            ) {
+                                                Text(
+                                                    text = "$sz",
+                                                    color = if (isSel) theme.accentContent else IosColors.TextPrimary,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                            IosSettingRow(
+                                title = "الحد الأقصى لسجل الطرفية",
+                                subtitle = "${settings.terminalBufferLimit} سطر كحد أقصى في الذاكرة",
+                                trailing = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        listOf(500, 1000, 1500, 3000).forEach { limit ->
+                                            val isSel = settings.terminalBufferLimit == limit
+                                            Surface(
+                                                onClick = {
+                                                    settingsManager.updateSettings { it.copy(terminalBufferLimit = limit) }
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (isSel) theme.accent else IosColors.Surface,
+                                                modifier = Modifier.padding(horizontal = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = "$limit",
+                                                    color = if (isSel) theme.accentContent else IosColors.TextPrimary,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                            IosSettingRow(
+                                title = "التمرير التلقائي للسجل أثناء البناء",
+                                subtitle = "متابعة آخر سطر تلقائياً عند عدم السحب اليدوي",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.autoScrollLogs,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(autoScrollLogs = checked) }
+                                        }
+                                    )
+                                },
+                                showDivider = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSubScreen.DIAGNOSTICS_PRIVACY -> {
+            var reportCount by remember {
+                mutableIntStateOf(com.omnidroid.ide.diagnostics.BuildDiagnosticReportExporter.listReports(context).size)
+            }
+            var reportActionMsg by remember { mutableStateOf<String?>(null) }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(theme.background)
+                    .statusBarsPadding()
+                    .imePadding()
+            ) {
+                IosTopBar(
+                    title = "التشخيص والأمان والخصوصية",
+                    onBackClick = { currentSubScreen = SettingsSubScreen.MAIN }
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = bottomBarClearance + 24.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        IosGroupCard {
+                            IosSettingRow(
+                                title = "تسجيل تقارير الأعطال محلياً",
+                                subtitle = "حفظ تتبع الخطأ محلياً مع حجب تلقائي للتوكنات وكلمات المرور",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.enableLocalCrashLogger,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(enableLocalCrashLogger = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "الوضع المحلي فقط (Offline-Only)",
+                                subtitle = "تقليل الاتصالات الخارجية والعمل دون مزامنة سحابية",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.offlineOnlyMode,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(offlineOnlyMode = checked) }
+                                        }
+                                    )
+                                }
+                            )
+                            IosSettingRow(
+                                title = "التقارير التشخيصية المحفوظة",
+                                subtitle = reportActionMsg ?: "$reportCount تقرير محفوظ في cacheDir/diagnostics",
+                                onClick = {
+                                    val files = com.omnidroid.ide.diagnostics.BuildDiagnosticReportExporter.listReports(context)
+                                    files.forEach { it.delete() }
+                                    reportCount = 0
+                                    reportActionMsg = "تم مسح ${files.size} تقرير بنجاح"
+                                },
+                                trailing = {
+                                    Text(
+                                        text = "مسح",
+                                        color = Color(0xFFF87171),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                showDivider = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSubScreen.LANGUAGE_ACCESSIBILITY -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(theme.background)
+                    .statusBarsPadding()
+                    .imePadding()
+            ) {
+                IosTopBar(
+                    title = "اللغة والأداء البصري",
+                    onBackClick = { currentSubScreen = SettingsSubScreen.MAIN }
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = bottomBarClearance + 24.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        Text("لغة الواجهة", color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        IosGroupCard {
+                            val langOptions = listOf(
+                                Triple("SYSTEM", "تلقائي (لغة النظام)", "مطابقة لغة جهازك تلقائياً"),
+                                Triple("AR", "العربية (Arabic)", "واجهة عربية كاملة باتجاه RTL"),
+                                Triple("EN", "English (الإنجليزية)", "English UI layout")
+                            )
+                            langOptions.forEachIndexed { idx, (code, label, desc) ->
+                                val isSel = settings.appLanguage == code
+                                IosSettingRow(
+                                    title = label,
+                                    subtitle = desc,
+                                    trailing = {
+                                        if (isSel) {
+                                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = theme.accent, modifier = Modifier.size(20.dp))
+                                        } else {
+                                            Icon(Icons.Default.RadioButtonUnchecked, contentDescription = null, tint = IosColors.TextTertiary, modifier = Modifier.size(20.dp))
+                                        }
+                                    },
+                                    onClick = {
+                                        settingsManager.updateSettings { it.copy(appLanguage = code) }
+                                    },
+                                    showDivider = idx < langOptions.size - 1
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Text("الأداء البصري", color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        IosGroupCard {
+                            IosSettingRow(
+                                title = "تقليل الحركات والانتقالات",
+                                subtitle = "تحسين السلاسة وتوفير البطارية على الأجهزة المتوسطة",
+                                trailing = {
+                                    Switch(
+                                        checked = settings.reduceAnimations,
+                                        onCheckedChange = { checked ->
+                                            settingsManager.updateSettings { it.copy(reduceAnimations = checked) }
+                                        }
+                                    )
+                                },
+                                showDivider = false
+                            )
+                        }
+                    }
+                }
             }
         }
 

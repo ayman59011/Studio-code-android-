@@ -762,10 +762,18 @@ fun IDEHomeScreen(
                                             showDiagnosticsOverlay = userSettings.showDiagnosticsOverlay,
                                             highlightCurrentLine = userSettings.highlightCurrentLine,
                                             editorKeymap = userSettings.editorKeymap,
+                                            enableWorkspaceAutocomplete = userSettings.enableWorkspaceAutocomplete,
+                                            acceptCompletionOnEnter = userSettings.acceptCompletionOnEnter,
+                                            autoCloseBrackets = userSettings.autoCloseBrackets,
+                                            smartAutoIndent = userSettings.smartAutoIndent,
+                                            showSymbolBar = userSettings.showSymbolBar,
+                                            persistEditorCursorState = userSettings.persistEditorCursorState,
                                             onGlobalSearchRequest = { showGlobalSearchModal = true },
                                             enableAutoComplete = when (editorFile.language) {
                                                 com.omnidroid.ide.model.Language.JAVA -> userSettings.javaCodeCompletion
                                                 com.omnidroid.ide.model.Language.RUST -> userSettings.rustCodeCompletion
+                                                com.omnidroid.ide.model.Language.DART -> userSettings.dartCodeCompletion
+                                                com.omnidroid.ide.model.Language.XML -> userSettings.xmlCodeCompletion
                                                 else -> userSettings.kotlinCodeCompletion
                                             },
                                             isEditorActive = !isAnyOverlayOpen,

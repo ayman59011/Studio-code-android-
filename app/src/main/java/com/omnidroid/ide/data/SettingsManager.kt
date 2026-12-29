@@ -12,8 +12,8 @@ data class UserSettings(
     val enableAppLogs: Boolean = false,
 
     // App Visual Theme & Customization
-    val themeMode: String = "WARM_ESPRESSO",     // WARM_ESPRESSO, AMOLED_DARK, NAVY_NIGHT, CYBER_CHARCOAL, CUSTOM
-    val accentColor: String = "PEACH",           // PEACH, CYAN, EMERALD, PURPLE, ROSE, GOLD, CRIMSON, VIOLET, AMBER, TEAL, CUSTOM
+    val themeMode: String = "MIDNIGHT_SLATE",    // MIDNIGHT_SLATE, GRAPHITE_OBSIDIAN, DEEP_NORDIC, WARM_ESPRESSO, AMOLED_DARK, NAVY_NIGHT, CYBER_CHARCOAL, CUSTOM
+    val accentColor: String = "CYAN",            // CYAN, ELECTRIC_INDIGO, NORDIC_TEAL, EMERALD, PEACH, PURPLE, ROSE, GOLD, CRIMSON, VIOLET, AMBER, TEAL, CUSTOM
     val customAccentHex: String = "",            // Custom hex color (e.g. #FF3366)
     val customBgHex: String = "",                // Custom background hex color (e.g. #0B0E14)
     val appFont: String = "SYSTEM",              // SYSTEM, CAIRO, JETBRAINS_MONO, INTER, POPPINS, READEX_PRO, BANGERS, PERMANENT_MARKER, PRESS_START_2P, RUBIK_GLITCH, BLACK_OPS_ONE, LALEZAR, AREF_RUQAA, AMIRI, RAKKAS, CHANGA_ONE
@@ -34,6 +34,9 @@ data class UserSettings(
     val heapSizeMb: Int = 1024,
     val autoOpenTerminalOnBuild: Boolean = true,
     val autoClearBuildLogsBeforeBuild: Boolean = true,
+    val enableIncrementalBuildCache: Boolean = true,
+    val enableDependencyConflictCheck: Boolean = true,
+    val offlineMavenOnly: Boolean = false,
 
     // Compiler - Java
     val javaErrorHighlighting: Boolean = true,
@@ -47,9 +50,11 @@ data class UserSettings(
     val useLegacyKotlinLsp: Boolean = false,
     val maxKotlinSuggestions: Int = 50,
 
-    // Compiler - Rust
+    // Compiler - Rust / Dart / XML
     val rustErrorHighlighting: Boolean = true,
     val rustCodeCompletion: Boolean = true,
+    val dartCodeCompletion: Boolean = true,
+    val xmlCodeCompletion: Boolean = true,
 
     // Compiler - Advanced
     val fastJarFs: Boolean = true,
@@ -73,15 +78,29 @@ data class UserSettings(
     val autoCloseBrackets: Boolean = true,
     val highlightCurrentLine: Boolean = true,
     val editorKeymap: String = "DEFAULT", // DEFAULT, VIM, INTELLIJ, VSCODE
+    val enableWorkspaceAutocomplete: Boolean = true,
+    val acceptCompletionOnEnter: Boolean = true,
+    val smartAutoIndent: Boolean = true,
+    val showSymbolBar: Boolean = true,
+    val persistEditorCursorState: Boolean = true,
 
     // Terminal
     val terminalFontSize: Int = 12,
     val terminalBufferLimit: Int = 1000,
+    val autoScrollLogs: Boolean = true,
 
     // Git
     val gitUserName: String = "",
     val gitUserEmail: String = "",
     val gitCloneDepth: Int = 1,
+
+    // Diagnostics, Security & Privacy
+    val enableLocalCrashLogger: Boolean = true,
+    val offlineOnlyMode: Boolean = false,
+
+    // Language & Accessibility
+    val appLanguage: String = "SYSTEM", // SYSTEM, AR, EN
+    val reduceAnimations: Boolean = false,
 
     // AI & OpenRouter Agent
     val aiSelectedModelId: String = "openrouter/free",
@@ -104,8 +123,8 @@ class SettingsManager(context: Context) {
         return UserSettings(
             enableAppLogs = prefs.getBoolean("enableAppLogs", false),
 
-            themeMode = prefs.getString("themeMode", "WARM_ESPRESSO") ?: "WARM_ESPRESSO",
-            accentColor = prefs.getString("accentColor", "PEACH") ?: "PEACH",
+            themeMode = prefs.getString("themeMode", "MIDNIGHT_SLATE") ?: "MIDNIGHT_SLATE",
+            accentColor = prefs.getString("accentColor", "CYAN") ?: "CYAN",
             customAccentHex = prefs.getString("customAccentHex", "") ?: "",
             customBgHex = prefs.getString("customBgHex", "") ?: "",
             appFont = prefs.getString("appFont", "SYSTEM") ?: "SYSTEM",
@@ -125,6 +144,9 @@ class SettingsManager(context: Context) {
             heapSizeMb = prefs.getInt("heapSizeMb", 1024),
             autoOpenTerminalOnBuild = prefs.getBoolean("autoOpenTerminalOnBuild", true),
             autoClearBuildLogsBeforeBuild = prefs.getBoolean("autoClearBuildLogsBeforeBuild", true),
+            enableIncrementalBuildCache = prefs.getBoolean("enableIncrementalBuildCache", true),
+            enableDependencyConflictCheck = prefs.getBoolean("enableDependencyConflictCheck", true),
+            offlineMavenOnly = prefs.getBoolean("offlineMavenOnly", false),
 
             javaErrorHighlighting = prefs.getBoolean("javaErrorHighlighting", true),
             javaCodeCompletion = prefs.getBoolean("javaCodeCompletion", true),
@@ -138,6 +160,8 @@ class SettingsManager(context: Context) {
 
             rustErrorHighlighting = prefs.getBoolean("rustErrorHighlighting", true),
             rustCodeCompletion = prefs.getBoolean("rustCodeCompletion", true),
+            dartCodeCompletion = prefs.getBoolean("dartCodeCompletion", true),
+            xmlCodeCompletion = prefs.getBoolean("xmlCodeCompletion", true),
 
             fastJarFs = prefs.getBoolean("fastJarFs", true),
             readPsiClasses = prefs.getBoolean("readPsiClasses", true),
@@ -158,13 +182,25 @@ class SettingsManager(context: Context) {
             autoCloseBrackets = prefs.getBoolean("autoCloseBrackets", true),
             highlightCurrentLine = prefs.getBoolean("highlightCurrentLine", true),
             editorKeymap = prefs.getString("editorKeymap", "DEFAULT") ?: "DEFAULT",
+            enableWorkspaceAutocomplete = prefs.getBoolean("enableWorkspaceAutocomplete", true),
+            acceptCompletionOnEnter = prefs.getBoolean("acceptCompletionOnEnter", true),
+            smartAutoIndent = prefs.getBoolean("smartAutoIndent", true),
+            showSymbolBar = prefs.getBoolean("showSymbolBar", true),
+            persistEditorCursorState = prefs.getBoolean("persistEditorCursorState", true),
 
             terminalFontSize = prefs.getInt("terminalFontSize", 12),
             terminalBufferLimit = prefs.getInt("terminalBufferLimit", 1000),
+            autoScrollLogs = prefs.getBoolean("autoScrollLogs", true),
 
             gitUserName = prefs.getString("gitUserName", "") ?: "",
             gitUserEmail = prefs.getString("gitUserEmail", "") ?: "",
             gitCloneDepth = prefs.getInt("gitCloneDepth", 1),
+
+            enableLocalCrashLogger = prefs.getBoolean("enableLocalCrashLogger", true),
+            offlineOnlyMode = prefs.getBoolean("offlineOnlyMode", false),
+
+            appLanguage = prefs.getString("appLanguage", "SYSTEM") ?: "SYSTEM",
+            reduceAnimations = prefs.getBoolean("reduceAnimations", false),
 
             aiSelectedModelId = prefs.getString("aiSelectedModelId", "openrouter/free") ?: "openrouter/free",
             aiAutoRoutingMode = prefs.getBoolean("aiAutoRoutingMode", true),
@@ -204,6 +240,9 @@ class SettingsManager(context: Context) {
             putInt("heapSizeMb", updated.heapSizeMb)
             putBoolean("autoOpenTerminalOnBuild", updated.autoOpenTerminalOnBuild)
             putBoolean("autoClearBuildLogsBeforeBuild", updated.autoClearBuildLogsBeforeBuild)
+            putBoolean("enableIncrementalBuildCache", updated.enableIncrementalBuildCache)
+            putBoolean("enableDependencyConflictCheck", updated.enableDependencyConflictCheck)
+            putBoolean("offlineMavenOnly", updated.offlineMavenOnly)
 
             putBoolean("javaErrorHighlighting", updated.javaErrorHighlighting)
             putBoolean("javaCodeCompletion", updated.javaCodeCompletion)
@@ -217,6 +256,8 @@ class SettingsManager(context: Context) {
 
             putBoolean("rustErrorHighlighting", updated.rustErrorHighlighting)
             putBoolean("rustCodeCompletion", updated.rustCodeCompletion)
+            putBoolean("dartCodeCompletion", updated.dartCodeCompletion)
+            putBoolean("xmlCodeCompletion", updated.xmlCodeCompletion)
 
             putBoolean("fastJarFs", updated.fastJarFs)
             putBoolean("readPsiClasses", updated.readPsiClasses)
@@ -237,13 +278,25 @@ class SettingsManager(context: Context) {
             putBoolean("autoCloseBrackets", updated.autoCloseBrackets)
             putBoolean("highlightCurrentLine", updated.highlightCurrentLine)
             putString("editorKeymap", updated.editorKeymap)
+            putBoolean("enableWorkspaceAutocomplete", updated.enableWorkspaceAutocomplete)
+            putBoolean("acceptCompletionOnEnter", updated.acceptCompletionOnEnter)
+            putBoolean("smartAutoIndent", updated.smartAutoIndent)
+            putBoolean("showSymbolBar", updated.showSymbolBar)
+            putBoolean("persistEditorCursorState", updated.persistEditorCursorState)
 
             putInt("terminalFontSize", updated.terminalFontSize)
             putInt("terminalBufferLimit", updated.terminalBufferLimit)
+            putBoolean("autoScrollLogs", updated.autoScrollLogs)
 
             putString("gitUserName", updated.gitUserName)
             putString("gitUserEmail", updated.gitUserEmail)
             putInt("gitCloneDepth", updated.gitCloneDepth)
+
+            putBoolean("enableLocalCrashLogger", updated.enableLocalCrashLogger)
+            putBoolean("offlineOnlyMode", updated.offlineOnlyMode)
+
+            putString("appLanguage", updated.appLanguage)
+            putBoolean("reduceAnimations", updated.reduceAnimations)
 
             putString("aiSelectedModelId", updated.aiSelectedModelId)
             putBoolean("aiAutoRoutingMode", updated.aiAutoRoutingMode)

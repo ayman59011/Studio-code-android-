@@ -73,6 +73,27 @@ enum class AppThemeMode(
     val card: Color,
     val border: Color
 ) {
+    MIDNIGHT_SLATE(
+        title = "سماء منتصف الليل (Midnight Slate)",
+        bg = Color(0xFF0B0F17),
+        surface = Color(0xFF111827),
+        card = Color(0xFF161F30),
+        border = Color(0xFF25324A)
+    ),
+    GRAPHITE_OBSIDIAN(
+        title = "غرافيت أوبسيديان (Graphite Obsidian)",
+        bg = Color(0xFF090B0E),
+        surface = Color(0xFF101318),
+        card = Color(0xFF161B22),
+        border = Color(0xFF272E3A)
+    ),
+    DEEP_NORDIC(
+        title = "الشمال العميق (Deep Nordic)",
+        bg = Color(0xFF0F1419),
+        surface = Color(0xFF151C24),
+        card = Color(0xFF1C2530),
+        border = Color(0xFF2B3746)
+    ),
     WARM_ESPRESSO(
         title = "إسبريسو دافئ (Warm Espresso)",
         bg = Color(0xFF0E0C0A),
@@ -111,7 +132,7 @@ enum class AppThemeMode(
 
     companion object {
         fun fromKey(key: String): AppThemeMode =
-            values().find { it.name.equals(key, ignoreCase = true) } ?: WARM_ESPRESSO
+            values().find { it.name.equals(key, ignoreCase = true) } ?: MIDNIGHT_SLATE
     }
 }
 
@@ -122,23 +143,35 @@ enum class AppAccentColor(
     val darkColor: Color,
     val contentColor: Color
 ) {
-    PEACH(
-        title = "مشمشي دافئ (Peach)",
-        color = Color(0xFFFFA756),
-        darkColor = Color(0xFFE08A38),
-        contentColor = Color(0xFF1A1208)
-    ),
     CYAN(
-        title = "سماوي كهربائي (Cyan)",
+        title = "سماوي كهربائي (Electric Sky)",
         color = Color(0xFF38BDF8),
         darkColor = Color(0xFF0284C7),
         contentColor = Color(0xFF082F49)
+    ),
+    ELECTRIC_INDIGO(
+        title = "نيلي كهربائي (Electric Indigo)",
+        color = Color(0xFF6366F1),
+        darkColor = Color(0xFF4F46E5),
+        contentColor = Color(0xFFFFFFFF)
+    ),
+    NORDIC_TEAL(
+        title = "تركوازي هادئ (Nordic Teal)",
+        color = Color(0xFF2DD4BF),
+        darkColor = Color(0xFF0D9488),
+        contentColor = Color(0xFF042F2E)
     ),
     EMERALD(
         title = "أخضر زمردي (Emerald)",
         color = Color(0xFF34D399),
         darkColor = Color(0xFF059669),
         contentColor = Color(0xFF064E3B)
+    ),
+    PEACH(
+        title = "مشمشي دافئ (Peach)",
+        color = Color(0xFFFFA756),
+        darkColor = Color(0xFFE08A38),
+        contentColor = Color(0xFF1A1208)
     ),
     PURPLE(
         title = "بنفسجي ملكي (Purple)",
@@ -197,7 +230,7 @@ enum class AppAccentColor(
 
     companion object {
         fun fromKey(key: String): AppAccentColor =
-            values().find { it.name.equals(key, ignoreCase = true) } ?: PEACH
+            values().find { it.name.equals(key, ignoreCase = true) } ?: CYAN
     }
 }
 
