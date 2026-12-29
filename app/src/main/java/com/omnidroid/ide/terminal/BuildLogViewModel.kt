@@ -153,20 +153,24 @@ class BuildLogViewModel : ViewModel() {
             val errInc = if (entry.level == BuildLogLevel.ERROR || entry.level == BuildLogLevel.STDERR) 1 else 0
             val warnInc = if (entry.level == BuildLogLevel.WARN) 1 else 0
             projectSessions[targetProjectId] = existing.copy(
-                entries = existing.entries + entry,
+                entries = (existing.entries + entry).takeLast(MAX_BUILD_LOG_ENTRIES),
                 errorCount = existing.errorCount + errInc,
                 warnCount = existing.warnCount + warnInc
             )
             return
         }
 
-        _logEntries.value = _logEntries.value + entry
+        _logEntries.value = (_logEntries.value + entry).takeLast(MAX_BUILD_LOG_ENTRIES)
         if (entry.level == BuildLogLevel.ERROR || entry.level == BuildLogLevel.STDERR) {
             _errorCount.value += 1
         } else if (entry.level == BuildLogLevel.WARN) {
             _warnCount.value += 1
         }
         saveCurrentSession()
+    }
+
+    companion object {
+        const val MAX_BUILD_LOG_ENTRIES = 1500
     }
 
     fun captureStdout(line: String, source: String = "gradle", targetProjectId: String? = null) {
