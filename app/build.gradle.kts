@@ -166,6 +166,7 @@ dependencies {
 
 abstract class ArchiveDebugApkTask : DefaultTask() {
   @get:InputFile
+  @get:Optional
   @get:PathSensitive(PathSensitivity.NONE)
   abstract val sourceApk: RegularFileProperty
 
@@ -180,7 +181,7 @@ abstract class ArchiveDebugApkTask : DefaultTask() {
 
   @TaskAction
   fun archiveAndPrune() {
-    val srcApk = sourceApk.get().asFile
+    val srcApk = sourceApk.orNull?.asFile ?: return
     if (!srcApk.exists() || srcApk.length() == 0L) return
     val archiveDir = File(archiveDirectoryPath.get()).apply { mkdirs() }
     val destApk = archivedApkFile.get().asFile
@@ -219,11 +220,8 @@ val archiveDirFile = layout.projectDirectory.dir("../builds/debug")
 val releaseVer = android.defaultConfig.versionName ?: "1.0.0"
 
 val archiveDebugApk = tasks.register<ArchiveDebugApkTask>("archiveDebugApk") {
-  sourceApk.set(
-    layout.buildDirectory.file("outputs/apk/debug/app-debug.apk").map { built ->
-      if (built.asFile.exists()) built else layout.projectDirectory.file("../.build-outputs/app-debug.apk")
-    }
-  )
+  sourceApk.set(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+  onlyIf { sourceApk.asFile.orNull?.exists() == true }
   releaseVersionName.set(releaseVer)
   archiveDirectoryPath.set(archiveDirFile.asFile.absolutePath)
   archivedApkFile.set(archiveDirFile.file("OmniDroid-Studio-v${releaseVer}-debug.apk"))
