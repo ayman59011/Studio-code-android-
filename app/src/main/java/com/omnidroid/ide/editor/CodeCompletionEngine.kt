@@ -457,6 +457,17 @@ object CodeCompletionEngine {
         code: String,
         cursorIndex: Int,
         language: Language
+    ): List<CodeCompletionItem> = getSuggestions(code, cursorIndex, language, emptyList())
+
+    /**
+     * Cross-file overload that merges active-file symbols, workspace-indexed symbols, and language builtins.
+     * Within each match bucket: local symbols (0) > workspace symbols (1) > builtins (2).
+     */
+    fun getSuggestions(
+        code: String,
+        cursorIndex: Int,
+        language: Language,
+        workspaceSymbols: List<CodeCompletionItem>
     ): List<CodeCompletionItem> {
         val safeCursor = cursorIndex.coerceIn(0, code.length)
         val textBeforeCursor = code.take(safeCursor)
@@ -476,7 +487,8 @@ object CodeCompletionEngine {
 
         val localSymbols = extractDocumentSymbols(code, language)
         val localLabels = localSymbols.mapTo(HashSet()) { it.label }
-        val allAvailable = (localSymbols + builtins).distinctBy { it.label }
+        val workspaceLabels = workspaceSymbols.mapTo(HashSet()) { it.label }
+        val allAvailable = (localSymbols + workspaceSymbols + builtins).distinctBy { it.label }
 
         if (currentPrefix.isEmpty()) {
             return allAvailable.take(10)
@@ -487,7 +499,7 @@ object CodeCompletionEngine {
         // 1 = exact prefix match on insertText (e.g., typing "println" matches "fn println")
         // 2 = contains match in label
         // 3 = contains match in insertText
-        // Within each bucket: local symbols first, then shorter labels.
+        // Within each bucket: local symbols > workspace symbols > builtins, then shorter labels.
         return allAvailable.mapNotNull { item ->
             val labelLower = item.label.lowercase()
             val insertLower = item.insertText.lowercase()
@@ -498,8 +510,12 @@ object CodeCompletionEngine {
                 insertLower.contains(currentPrefix) -> 3
                 else -> return@mapNotNull null
             }
-            val isLocalPenalty = if (item.label in localLabels) 0 else 1
-            Triple(item, rank * 10 + isLocalPenalty, item.label.length)
+            val sourcePenalty = when (item.label) {
+                in localLabels -> 0
+                in workspaceLabels -> 1
+                else -> 2
+            }
+            Triple(item, rank * 10 + sourcePenalty, item.label.length)
         }.sortedWith(compareBy({ it.second }, { it.third }))
             .map { it.first }
             .take(12)

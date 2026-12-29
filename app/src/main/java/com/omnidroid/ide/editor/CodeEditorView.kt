@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnidroid.ide.model.Diagnostic
 import com.omnidroid.ide.model.DiagnosticSeverity
+import com.omnidroid.ide.model.IdeFile
 import com.omnidroid.ide.model.Language
 
 @Composable
@@ -63,6 +64,7 @@ fun CodeEditorView(
     language: Language,
     diagnostics: List<Diagnostic>,
     fileId: String = fileName,
+    workspaceFiles: List<IdeFile> = emptyList(),
     jumpToLine: Int? = null,
     onJumpHandled: () -> Unit = {},
     onApplyQuickFix: (Diagnostic) -> Unit = {},
@@ -84,8 +86,11 @@ fun CodeEditorView(
     val keyboardController = LocalSoftwareKeyboardController.current
     val textToolbar = LocalTextToolbar.current
 
+    val savedViewState = remember(fileId) { EditorViewStateStore.get(fileId) }
+
     var textFieldValue by remember(fileId) {
-        mutableStateOf(TextFieldValue(content))
+        val initialCursor = (savedViewState?.cursorIndex ?: 0).coerceIn(0, content.length)
+        mutableStateOf(TextFieldValue(content, TextRange(initialCursor)))
     }
     var lastDispatchedText by remember(fileId) { mutableStateOf(content) }
     var lastUndoCommitTimeMs by remember(fileId) { mutableLongStateOf(0L) }
@@ -170,11 +175,16 @@ fun CodeEditorView(
             )
         )
 
-    val autocompleteItems = remember(cursorIndex, textFieldValue.text, language, enableAutoComplete, dismissedAtCursor, isCompletionTrigger) {
+    val workspaceSymbols = remember(workspaceFiles, fileId, language, enableAutoComplete) {
+        if (!enableAutoComplete || workspaceFiles.isEmpty()) emptyList()
+        else WorkspaceSymbolIndex.indexSymbols(workspaceFiles, language, excludeFileId = fileId)
+    }
+
+    val autocompleteItems = remember(cursorIndex, textFieldValue.text, language, enableAutoComplete, dismissedAtCursor, isCompletionTrigger, workspaceSymbols) {
         if (!enableAutoComplete || !isCompletionTrigger || cursorIndex == dismissedAtCursor) {
             emptyList()
         } else {
-            CodeCompletionEngine.getSuggestions(textFieldValue.text, cursorIndex, language)
+            CodeCompletionEngine.getSuggestions(textFieldValue.text, cursorIndex, language, workspaceSymbols)
         }
     }
 
@@ -879,8 +889,21 @@ fun CodeEditorView(
 
         // Main Code Editor Area (Docked Gutter on Left + Synchronized Vertical/Horizontal Code Area)
         val density = LocalDensity.current
-        val editorVerticalScrollState = rememberScrollState()
-        val editorHorizontalScrollState = rememberScrollState()
+        val editorVerticalScrollState = rememberScrollState(initial = savedViewState?.verticalScroll ?: 0)
+        val editorHorizontalScrollState = rememberScrollState(initial = savedViewState?.horizontalScroll ?: 0)
+        val latestCursor by rememberUpdatedState(textFieldValue.selection.start)
+        DisposableEffect(fileId) {
+            onDispose {
+                EditorViewStateStore.put(
+                    fileId,
+                    EditorViewStateStore.State(
+                        cursorIndex = latestCursor,
+                        verticalScroll = editorVerticalScrollState.value,
+                        horizontalScroll = editorHorizontalScrollState.value
+                    )
+                )
+            }
+        }
         val lineSpacingSp = (fontSize + 6).sp
         val lineSpacingDp = with(density) { lineSpacingSp.toDp() }
         val lineSpacingPx = with(density) { lineSpacingDp.toPx() }
@@ -1061,11 +1084,14 @@ fun CodeEditorView(
                     onValueChange = { newValue ->
                         val prevText = textFieldValue.text
                         val prevCursor = textFieldValue.selection.start
-                        // Intercept soft-keyboard Enter (IME inserts '\n') when VSCode-like popup is active
-                        val isSoftEnterInsert = newValue.text.length == prevText.length + 1 &&
+                        val isSingleCharInsert = newValue.text.length == prevText.length + 1 &&
+                            textFieldValue.selection.collapsed &&
                             newValue.selection.collapsed &&
-                            newValue.selection.start == prevCursor + 1 &&
-                            newValue.text.getOrNull(prevCursor) == '\n'
+                            newValue.selection.start == prevCursor + 1
+                        val singleInsertedChar = if (isSingleCharInsert) newValue.text.getOrNull(prevCursor) else null
+
+                        // Intercept soft-keyboard Enter (IME inserts '\n') when VSCode-like popup is active
+                        val isSoftEnterInsert = singleInsertedChar == '\n'
                         if (isSoftEnterInsert &&
                             enableAutoComplete &&
                             autocompleteItems.isNotEmpty() &&
@@ -1077,6 +1103,35 @@ fun CodeEditorView(
                         }
                         if (dismissedAtCursor != -1 && newValue.selection.start != dismissedAtCursor) {
                             dismissedAtCursor = -1
+                        }
+
+                        // Smart auto-indent when Enter is pressed outside autocomplete
+                        if (isSoftEnterInsert) {
+                            val (indentedText, newCursor) = EditorSmartEditing.applySmartNewline(prevText, prevCursor)
+                            historyStack.add(prevText)
+                            if (historyStack.size > 100) historyStack.removeAt(0)
+                            redoStack.clear()
+                            lastUndoCommitTimeMs = System.currentTimeMillis()
+                            lastDispatchedText = indentedText
+                            textFieldValue = TextFieldValue(indentedText, TextRange(newCursor))
+                            onContentChange(indentedText)
+                            return@BasicTextField
+                        }
+
+                        // Auto-pair brackets and quotes
+                        if (singleInsertedChar != null) {
+                            val paired = EditorSmartEditing.applyAutoPair(prevText, prevCursor, singleInsertedChar)
+                            if (paired != null) {
+                                val (pairedText, newCursor) = paired
+                                historyStack.add(prevText)
+                                if (historyStack.size > 100) historyStack.removeAt(0)
+                                redoStack.clear()
+                                lastUndoCommitTimeMs = System.currentTimeMillis()
+                                lastDispatchedText = pairedText
+                                textFieldValue = TextFieldValue(pairedText, TextRange(newCursor))
+                                onContentChange(pairedText)
+                                return@BasicTextField
+                            }
                         }
                         textFieldValue = newValue
                         if (newValue.text != prevText) {

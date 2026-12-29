@@ -751,6 +751,7 @@ fun IDEHomeScreen(
                                             language = editorFile.language,
                                             diagnostics = diagnostics,
                                             fileId = editorFile.id,
+                                            workspaceFiles = currentFiles,
                                             jumpToLine = jumpToLine,
                                             onJumpHandled = { viewModel.clearJumpToLine() },
                                             onApplyQuickFix = { diag -> viewModel.applyDiagnosticQuickFix(diag) },
