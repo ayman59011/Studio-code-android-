@@ -81,14 +81,14 @@ fun TerminalConsoleSheet(
     val buildLogListState = rememberLazyListState()
     val logcatListState = rememberLazyListState()
 
-    LaunchedEffect(buildLogEntries.size, isBuildAutoScroll) {
-        if (isBuildAutoScroll && buildLogEntries.isNotEmpty()) {
+    LaunchedEffect(selectedTab, buildLogEntries.size, isBuildAutoScroll) {
+        if (selectedTab == 3 && isBuildAutoScroll && buildLogEntries.isNotEmpty() && !buildLogListState.isScrollInProgress) {
             buildLogListState.animateScrollToItem(buildLogEntries.size - 1)
         }
     }
 
-    LaunchedEffect(logcatEntries.size, isLogcatAutoScroll) {
-        if (isLogcatAutoScroll && logcatEntries.isNotEmpty()) {
+    LaunchedEffect(selectedTab, logcatEntries.size, isLogcatAutoScroll) {
+        if (selectedTab == 1 && isLogcatAutoScroll && logcatEntries.isNotEmpty() && !logcatListState.isScrollInProgress) {
             logcatListState.animateScrollToItem(logcatEntries.size - 1)
         }
     }

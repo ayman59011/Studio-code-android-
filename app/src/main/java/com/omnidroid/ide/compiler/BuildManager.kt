@@ -447,7 +447,10 @@ open class BuildManager(
             emitStdout(">>> [STEP 3/7] Verifying Dependencies & Caching Classpath JARs...")
             pushCloudProgress("VERIFYING_DEPS", 3, steps[2].name, 36, force = true)
 
-            val depReport = RealDependencyResolver.verifyProjectDependencies(files) { line ->
+            val depReport = RealDependencyResolver.verifyProjectDependencies(
+                files = files,
+                cacheDir = File(context.filesDir, "maven_cache")
+            ) { line ->
                 if (line.contains("[ERROR]") || line.contains("✗")) emitStderr(line) else emitStdout(line)
             }
             verifiedDeps.addAll(depReport.verified.map { "${it.coordinate} (${it.repository})" })

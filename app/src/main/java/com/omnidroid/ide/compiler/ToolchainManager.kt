@@ -232,6 +232,32 @@ class ToolchainManager(private val context: Context) {
         return targetFile
     }
 
+    /**
+     * Extracts a bundled, clean-room helper JAR from `app/src/main/assets/sdk/<assetName>`
+     * into [destFile] and verifies it is a valid ZIP archive.
+     */
+    fun extractBundledSdkAsset(assetName: String, destFile: File): File? {
+        if (assetName.contains('/') || assetName.contains('\\') || assetName.contains("..")) return null
+        return runCatching {
+            if (destFile.isFile && destFile.length() > 128L && isValidArchive(destFile)) {
+                return@runCatching destFile
+            }
+            destFile.parentFile?.mkdirs()
+            val tmp = File(destFile.parentFile, ".${destFile.name}.tmp")
+            context.assets.open("sdk/$assetName").use { input ->
+                tmp.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (tmp.length() > 128L && isValidArchive(tmp)) {
+                if (destFile.exists()) destFile.delete()
+                tmp.renameTo(destFile)
+                destFile
+            } else {
+                tmp.delete()
+                null
+            }
+        }.getOrNull()
+    }
+
     private fun isValidArchive(file: File): Boolean {
         if (!file.exists() || file.length() < 22L) return false
         return runCatching {

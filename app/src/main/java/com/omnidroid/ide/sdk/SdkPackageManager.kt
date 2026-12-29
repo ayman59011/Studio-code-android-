@@ -1001,7 +1001,7 @@ class SdkPackageManager private constructor(private val context: Context) {
                             val request = Request.Builder()
                                 .url(targetUrl)
                                 .get()
-                                .header("User-Agent", "OmniDroid-Studio/2.1.3")
+                                .header("User-Agent", "OmniDroid-Studio/${com.example.BuildConfig.VERSION_NAME}")
                                 .build()
 
                             downloadClient.newCall(request).execute().use { response ->
@@ -1349,9 +1349,9 @@ class SdkPackageManager private constructor(private val context: Context) {
 
             // Collect JARs from library bundles only (skip heavy toolchain tools like r8, aapt2, jdk, cmdline, ndk)
             val nonLibraryPackages = setOf(
-                "android_sdk", "kotlin_compiler", "gradle_dist", "flutter_dart", "dart_sdk",
-                "rust_toolchain", "rust_android_targets",
-                "java_jdk", "r8", "aapt2", "dex_signing_tools",
+                "android_sdk", "android_build_tools", "kotlin_compiler", "gradle_dist",
+                "flutter_dart", "dart_sdk", "rust_toolchain", "rust_android_targets",
+                "java_jdk", "xml_tools", "dex_signing_tools",
                 "android_cmdline_tools", "android_platform_tools", "android_ndk"
             )
             val extraSdkPackageIds = installed.keys.filter { it !in nonLibraryPackages }

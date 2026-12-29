@@ -302,14 +302,19 @@ class APKInstaller(private val context: Context) {
     }
 
     private fun ensureFileProviderReachable(sourceFile: File): File {
-        val filesRoot = context.filesDir.canonicalPath
-        val cacheRoot = context.cacheDir.canonicalPath
+        val projectsRoot = File(context.filesDir, "projects").canonicalPath + File.separator
+        val stagingRoot = File(context.cacheDir, "apk_install_staging").canonicalPath + File.separator
+        val exportsRoot = File(context.cacheDir, "exports").canonicalPath + File.separator
         val canonical = sourceFile.canonicalPath
-        if (canonical.startsWith(filesRoot) || canonical.startsWith(cacheRoot)) {
+        if (canonical.startsWith(projectsRoot) ||
+            canonical.startsWith(stagingRoot) ||
+            canonical.startsWith(exportsRoot)
+        ) {
             return sourceFile
         }
         val stagingDir = File(context.cacheDir, "apk_install_staging").apply { mkdirs() }
-        val staged = File(stagingDir, sourceFile.name)
+        val safeName = sourceFile.name.replace(Regex("[^A-Za-z0-9._\\-]"), "_").ifBlank { "artifact.apk" }
+        val staged = File(stagingDir, safeName)
         sourceFile.copyTo(staged, overwrite = true)
         return staged
     }

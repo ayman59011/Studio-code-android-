@@ -686,7 +686,11 @@ fun ImportScreen(
                                 .fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            items(inspectingEntries) { entry ->
+                            items(
+                                items = inspectingEntries,
+                                key = { it.path },
+                                contentType = { if (it.isDirectory) "zip_dir" else "zip_file" }
+                            ) { entry ->
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = IosColors.Surface,

@@ -715,8 +715,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun parseClickableError(line: String): ClickableError? {
-        val regex = Regex("([A-Za-z0-9_\\-\\.]+\\.(?:kt|java|xml|dart|rs|toml)):(\\d+)(?::(\\d+))?")
-        val match = regex.find(line) ?: return null
+        val match = CLICKABLE_ERROR_REGEX.find(line) ?: return null
         val fileName = match.groupValues[1]
         val lineNum = match.groupValues[2].toIntOrNull() ?: 1
         val colNum = match.groupValues[3].toIntOrNull() ?: 1
@@ -734,6 +733,9 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
     }
 
     companion object {
+        private val CLICKABLE_ERROR_REGEX =
+            Regex("([A-Za-z0-9_\\-\\.]+\\.(?:kt|java|xml|dart|rs|toml)):(\\d+)(?::(\\d+))?")
+
         val COMMAND_ALIASES: Map<String, String> = mapOf(
             "b" to "build",
             "br" to "build --release",

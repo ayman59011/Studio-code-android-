@@ -6,9 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -102,15 +103,28 @@ fun GitCloneScreen(
             onBackClick = null
         )
 
-        Column(
+        val filteredUserRepos = remember(userRepos, myRepoFilter) {
+            if (myRepoFilter.isBlank()) userRepos
+            else userRepos.filter {
+                it.fullName.contains(myRepoFilter, true) ||
+                    it.description.contains(myRepoFilter, true)
+            }
+        }
+
+        LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomBarClearance),
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomBarClearance),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item(key = "git_clone_header_and_controls", contentType = "git_clone_controls") {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
             // 1. GitHub Account Status Banner
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -504,30 +518,8 @@ fun GitCloneScreen(
                                     }
                                 }
 
-                                val filtered = remember(userRepos, myRepoFilter) {
-                                    if (myRepoFilter.isBlank()) userRepos
-                                    else userRepos.filter {
-                                        it.fullName.contains(myRepoFilter, true) ||
-                                            it.description.contains(myRepoFilter, true)
-                                    }
-                                }
-                                if (filtered.isEmpty()) {
+                                if (filteredUserRepos.isEmpty()) {
                                     Text("لا توجد مستودعات مطابقة.", color = IosColors.TextSecondary, fontSize = 12.sp)
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        filtered.take(30).forEach { repo ->
-                                            GitHubRepoPickerCard(
-                                                repo = repo,
-                                                enabled = !isCloning,
-                                                onSelectForClone = {
-                                                    repoUrl = repo.htmlUrl.ifBlank { repo.fullName }
-                                                    branch = repo.defaultBranch
-                                                    fetchedRepoMeta = repo
-                                                    startClone(repo.fullName, repo.defaultBranch)
-                                                }
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -570,23 +562,49 @@ fun GitCloneScreen(
                             if (errorMessage != null) {
                                 Text(errorMessage!!, color = Color(0xFFEF5350), fontSize = 12.sp)
                             }
-                            if (searchRepos.isNotEmpty()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    searchRepos.forEach { repo ->
-                                        GitHubRepoPickerCard(
-                                            repo = repo,
-                                            enabled = !isCloning,
-                                            onSelectForClone = {
-                                                repoUrl = repo.htmlUrl.ifBlank { repo.fullName }
-                                                branch = repo.defaultBranch
-                                                fetchedRepoMeta = repo
-                                                startClone(repo.fullName, repo.defaultBranch)
-                                            }
-                                        )
-                                    }
-                                }
-                            }
                         }
+                    }
+                }
+            }
+                }
+            }
+
+            if (activeModeTab == 1 && session != null && filteredUserRepos.isNotEmpty()) {
+                items(
+                    items = filteredUserRepos.take(30),
+                    key = { "my_${it.id}" },
+                    contentType = { "github_repo_card" }
+                ) { repo ->
+                    Box(modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)) {
+                        GitHubRepoPickerCard(
+                            repo = repo,
+                            enabled = !isCloning,
+                            onSelectForClone = {
+                                repoUrl = repo.htmlUrl.ifBlank { repo.fullName }
+                                branch = repo.defaultBranch
+                                fetchedRepoMeta = repo
+                                startClone(repo.fullName, repo.defaultBranch)
+                            }
+                        )
+                    }
+                }
+            } else if (activeModeTab == 2 && searchRepos.isNotEmpty()) {
+                items(
+                    items = searchRepos,
+                    key = { "pub_${it.id}" },
+                    contentType = { "github_repo_card" }
+                ) { repo ->
+                    Box(modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)) {
+                        GitHubRepoPickerCard(
+                            repo = repo,
+                            enabled = !isCloning,
+                            onSelectForClone = {
+                                repoUrl = repo.htmlUrl.ifBlank { repo.fullName }
+                                branch = repo.defaultBranch
+                                fetchedRepoMeta = repo
+                                startClone(repo.fullName, repo.defaultBranch)
+                            }
+                        )
                     }
                 }
             }

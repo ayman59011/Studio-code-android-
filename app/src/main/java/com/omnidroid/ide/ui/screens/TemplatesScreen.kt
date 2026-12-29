@@ -60,6 +60,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private val TEMPLATE_API_LEVEL_REGEX = Regex("""API (\d+)""")
+
 data class TemplateItem(
     val id: String,
     val title: String,
@@ -432,7 +434,7 @@ fun TemplatesScreen(
         }
         val filteredSdks = remember(currentTpl, allSupportedSdks) {
             allSupportedSdks.filter { sdkStr ->
-                val apiNum = Regex("""API (\d+)""").find(sdkStr)?.groupValues?.get(1)?.toIntOrNull() ?: 21
+                val apiNum = TEMPLATE_API_LEVEL_REGEX.find(sdkStr)?.groupValues?.get(1)?.toIntOrNull() ?: 21
                 apiNum >= currentTpl.minSdk
             }.ifEmpty { listOf("API ${currentTpl.minSdk}") }
         }
@@ -716,7 +718,7 @@ fun TemplatesScreen(
                         packageNameTouched = true
                         if (!isFormValid) return@Button
 
-                        val minSdkInt = Regex("""API (\d+)""").find(minSdk)?.groupValues?.get(1)?.toIntOrNull()
+                        val minSdkInt = TEMPLATE_API_LEVEL_REGEX.find(minSdk)?.groupValues?.get(1)?.toIntOrNull()
                             ?: currentTpl.minSdk
                         val cleanName = appName.trim()
                         val cleanPkg = packageName.trim()
@@ -1215,7 +1217,7 @@ private fun GlassTemplatesCarousel(
             state = pagerState,
             contentPadding = PaddingValues(horizontal = 42.dp),
             pageSpacing = (-12).dp,
-            beyondViewportPageCount = 2,
+            beyondViewportPageCount = 1,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
@@ -1223,15 +1225,26 @@ private fun GlassTemplatesCarousel(
         ) { page ->
             val tpl = templates[page]
             val supportedLangs = supportedLanguagesMap[tpl.id] ?: listOf(tpl.defaultLanguage)
-            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-            val absOffset = pageOffset.absoluteValue.coerceIn(0f, 1.5f)
-            val (topGlow, bottomTint, badgeColor) = glassPaletteForTemplate(tpl, theme.accent)
+            val (topGlow, bottomTint, badgeColor) = remember(tpl.id, theme.accent) {
+                glassPaletteForTemplate(tpl, theme.accent)
+            }
+            val borderBrush = remember(badgeColor) {
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.46f),
+                        badgeColor.copy(alpha = 0.35f),
+                        Color.White.copy(alpha = 0.14f)
+                    )
+                )
+            }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(1.5f - absOffset)
+                    .zIndex(if (pagerState.currentPage == page) 1.5f else 0.5f)
                     .graphicsLayer {
+                        val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                        val absOffset = pageOffset.absoluteValue.coerceIn(0f, 1.5f)
                         val scale = 1f - (absOffset.coerceIn(0f, 1f) * 0.13f)
                         scaleX = scale
                         scaleY = scale
@@ -1247,15 +1260,9 @@ private fun GlassTemplatesCarousel(
                     color = Color.Transparent,
                     border = BorderStroke(
                         width = 1.25.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.46f),
-                                badgeColor.copy(alpha = 0.35f),
-                                Color.White.copy(alpha = 0.14f)
-                            )
-                        )
+                        brush = borderBrush
                     ),
-                    shadowElevation = if (absOffset < 0.25f) 18.dp else 4.dp,
+                    shadowElevation = 8.dp,
                     modifier = Modifier
                         .fillMaxSize()
                         .clickable { onCreateProject(tpl) }

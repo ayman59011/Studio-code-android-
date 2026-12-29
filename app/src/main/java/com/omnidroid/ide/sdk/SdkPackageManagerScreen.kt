@@ -525,17 +525,23 @@ fun SdkPackageManagerScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    val filters = listOf(
-                        "ALL" to "الكل (${definitions.size})",
-                        "ESSENTIAL" to "المطلوبة للتجميع",
-                        "ANDROID" to "Android & NDK",
-                        "JETPACK" to "AndroidX & Compose",
-                        "JAVA_KOTLIN" to "Java & Kotlin",
-                        "RUST" to "Rust & Cargo",
-                        "TOOLS_GRADLE" to "Gradle & AAPT2",
-                        "FLUTTER" to "Flutter & Dart"
-                    )
-                    items(filters) { (key, label) ->
+                    val filters = remember(definitions.size) {
+                        listOf(
+                            "ALL" to "الكل (${definitions.size})",
+                            "ESSENTIAL" to "المطلوبة للتجميع",
+                            "ANDROID" to "Android & NDK",
+                            "JETPACK" to "AndroidX & Compose",
+                            "JAVA_KOTLIN" to "Java & Kotlin",
+                            "RUST" to "Rust & Cargo",
+                            "TOOLS_GRADLE" to "Gradle & AAPT2",
+                            "FLUTTER" to "Flutter & Dart"
+                        )
+                    }
+                    items(
+                        items = filters,
+                        key = { it.first },
+                        contentType = { "sdk_filter_chip" }
+                    ) { (key, label) ->
                         val isSelected = selectedFilter == key
                         Surface(
                             onClick = { selectedFilter = key },
@@ -587,7 +593,11 @@ fun SdkPackageManagerScreen(
                 }
             }
 
-            items(filteredList, key = { it.id }) { def ->
+            items(
+                items = filteredList,
+                key = { it.id },
+                contentType = { "sdk_card" }
+            ) { def ->
                 val installed = installedMap[def.id]
                 val downloadProgress = activeDownloads[def.id]
                 val errorText = downloadErrors[def.id]

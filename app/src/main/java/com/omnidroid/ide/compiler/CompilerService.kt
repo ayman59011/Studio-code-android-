@@ -514,6 +514,12 @@ class CompilerService(
             }
         }.getOrDefault(false)
 
+        if (!hasInvokePrimitives) {
+            toolchainManager.extractBundledSdkAsset("core-lambda-stubs.jar", cachedJar)?.let {
+                return it
+            }
+        }
+
         val stubWorkDir = File(dirs.tmpDir, "lambda_stubs_work").apply {
             deleteRecursively()
             mkdirs()

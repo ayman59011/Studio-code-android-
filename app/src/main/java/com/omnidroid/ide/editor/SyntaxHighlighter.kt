@@ -461,14 +461,15 @@ object SyntaxHighlighter {
         }
     }
 
+    private val TOML_SECTION_PATTERN: Pattern = Pattern.compile("^\\s*\\[[^\\]\n]+\\]", Pattern.MULTILINE)
+    private val TOML_KEY_PATTERN: Pattern = Pattern.compile("^\\s*[A-Za-z0-9_.-]+(?=\\s*=)", Pattern.MULTILINE)
+
     private fun AnnotatedString.Builder.highlightToml(text: String, theme: EditorTheme) {
-        val sectionPattern = Pattern.compile("^\\s*\\[[^\\]\n]+\\]", Pattern.MULTILINE)
-        val sectionMatcher = sectionPattern.matcher(text)
+        val sectionMatcher = TOML_SECTION_PATTERN.matcher(text)
         while (sectionMatcher.find()) {
             addStyle(SpanStyle(color = theme.keywordColor, fontWeight = FontWeight.Bold), sectionMatcher.start(), sectionMatcher.end())
         }
-        val keyPattern = Pattern.compile("^\\s*[A-Za-z0-9_.-]+(?=\\s*=)", Pattern.MULTILINE)
-        val keyMatcher = keyPattern.matcher(text)
+        val keyMatcher = TOML_KEY_PATTERN.matcher(text)
         while (keyMatcher.find()) {
             addStyle(SpanStyle(color = theme.typeColor, fontWeight = FontWeight.Medium), keyMatcher.start(), keyMatcher.end())
         }

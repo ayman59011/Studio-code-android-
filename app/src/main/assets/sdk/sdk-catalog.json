@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "2.6.1",
+  "bundled": [
+    {
+      "id": "ecj",
+      "name": "Eclipse JDT Compiler (ECJ)",
+      "version": "3.33.0",
+      "source": "gradle-dependency",
+      "offlineReady": true
+    },
+    {
+      "id": "r8_d8",
+      "name": "Android D8/R8 Dexer & Shrinker",
+      "version": "8.0.40",
+      "minDeviceApi": 26,
+      "source": "gradle-dependency",
+      "offlineReady": true
+    },
+    {
+      "id": "apksig",
+      "name": "Android ApkSigner & ApkVerifier",
+      "version": "8.11.1",
+      "source": "gradle-dependency",
+      "offlineReady": true
+    },
+    {
+      "id": "java_compiler_compat",
+      "name": "ART javax.tools / javax.lang.model Compat Layer",
+      "version": "1.0.0",
+      "source": "gradle-module",
+      "offlineReady": true
+    },
+    {
+      "id": "core_lambda_stubs",
+      "name": "Clean-room Java 8 LambdaMetafactory Stubs",
+      "assetPath": "sdk/core-lambda-stubs.jar",
+      "license": "Apache-2.0",
+      "offlineReady": true
+    },
+    {
+      "id": "jvm_core_stubs",
+      "name": "Clean-room Minimal JVM Core Stubs",
+      "assetPath": "sdk/jvm-core-stubs.jar",
+      "license": "Apache-2.0",
+      "offlineReady": true
+    }
+  ],
+  "externalDownloadRequired": [
+    {
+      "id": "android_sdk",
+      "reason": "Full android.jar is subject to Android SDK License Agreement and ~20-64 MB per API level."
+    },
+    {
+      "id": "kotlin_compiler",
+      "reason": "Large external archive (~86 MB); on-device lowering handles basic Kotlin sources offline."
+    }
+  ]
+}

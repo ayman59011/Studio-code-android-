@@ -2,6 +2,7 @@ package com.omnidroid.ide.compiler
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.omnidroid.ide.security.SecureCryptoBox
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
@@ -46,6 +47,7 @@ data class ActiveSigningMaterial(
 object KeystoreManager {
 
     private const val PREFS_NAME = "omnidroid_keystores"
+    private const val KEY_ALIAS_CRYPTO = "omnidroid_keystore_creds_aes_key"
     private const val KEY_ACTIVE_FILE = "active_keystore_file"
     private const val KEY_ACTIVE_ALIAS = "active_keystore_alias"
     private const val KEY_PASS_PREFIX = "store_pass_"
@@ -56,8 +58,40 @@ object KeystoreManager {
         return File(context.filesDir, "keystores").apply { if (!exists()) mkdirs() }
     }
 
+    private fun resolveSafeKeystoreFile(context: Context, fileName: String): File {
+        val dir = keystoresDir(context)
+        val cleanName = fileName.trim()
+        require(cleanName.isNotBlank() && !cleanName.contains('/') && !cleanName.contains('\\') && !cleanName.contains("..")) {
+            "اسم ملف Keystore غير صالح."
+        }
+        val candidate = File(dir, cleanName)
+        val rootCanonical = dir.canonicalPath + File.separator
+        val candidateCanonical = candidate.canonicalPath
+        if (!candidateCanonical.startsWith(rootCanonical)) {
+            throw SecurityException("تم رفض مسار Keystore غير آمن.")
+        }
+        return candidate
+    }
+
     private fun prefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private fun putSecret(editor: SharedPreferences.Editor, key: String, value: String) {
+        editor.putString(key, SecureCryptoBox.encrypt(KEY_ALIAS_CRYPTO, value))
+    }
+
+    private fun getSecret(p: SharedPreferences, key: String): String? {
+        val raw = p.getString(key, null) ?: return null
+        if (SecureCryptoBox.isEncrypted(raw) || raw.startsWith("v0:")) {
+            return SecureCryptoBox.decrypt(KEY_ALIAS_CRYPTO, raw)
+        }
+        // Transparent migration from legacy plaintext SharedPreferences entry
+        runCatching {
+            val encrypted = SecureCryptoBox.encrypt(KEY_ALIAS_CRYPTO, raw)
+            p.edit().putString(key, encrypted).apply()
+        }
+        return raw
     }
 
     suspend fun createReleaseKeystore(
@@ -93,7 +127,7 @@ object KeystoreManager {
                 "$sanitizedName.p12"
             }
 
-            val targetFile = File(keystoresDir(context), finalName)
+            val targetFile = resolveSafeKeystoreFile(context, finalName)
 
             val kpg = KeyPairGenerator.getInstance("RSA")
             kpg.initialize(2048, SecureRandom())
@@ -122,11 +156,11 @@ object KeystoreManager {
                 ks.store(fos, safeStorePass.toCharArray())
             }
 
-            prefs(context).edit()
-                .putString("$KEY_PASS_PREFIX${targetFile.name}", safeStorePass)
-                .putString("$KEY_KEYPASS_PREFIX${targetFile.name}", safeKeyPass)
-                .putString("$KEY_ALIAS_PREFIX${targetFile.name}", cleanAlias)
-                .apply()
+            prefs(context).edit().apply {
+                putSecret(this, "$KEY_PASS_PREFIX${targetFile.name}", safeStorePass)
+                putSecret(this, "$KEY_KEYPASS_PREFIX${targetFile.name}", safeKeyPass)
+                putString("$KEY_ALIAS_PREFIX${targetFile.name}", cleanAlias)
+            }.apply()
 
             if (setAsActive) {
                 setActiveKeystore(context, targetFile.name, cleanAlias, safeStorePass, safeKeyPass)
@@ -143,13 +177,24 @@ object KeystoreManager {
         storePassword: String,
         keyPassword: String = storePassword
     ) {
-        prefs(context).edit()
-            .putString(KEY_ACTIVE_FILE, fileName)
-            .putString(KEY_ACTIVE_ALIAS, alias)
-            .putString("$KEY_PASS_PREFIX$fileName", storePassword)
-            .putString("$KEY_KEYPASS_PREFIX$fileName", keyPassword)
-            .putString("$KEY_ALIAS_PREFIX$fileName", alias)
-            .apply()
+        val safeFile = resolveSafeKeystoreFile(context, fileName)
+        prefs(context).edit().apply {
+            putString(KEY_ACTIVE_FILE, safeFile.name)
+            putString(KEY_ACTIVE_ALIAS, alias)
+            putSecret(this, "$KEY_PASS_PREFIX${safeFile.name}", storePassword)
+            putSecret(this, "$KEY_KEYPASS_PREFIX${safeFile.name}", keyPassword)
+            putString("$KEY_ALIAS_PREFIX${safeFile.name}", alias)
+        }.apply()
+    }
+
+    fun activateExistingKeystore(context: Context, fileName: String, alias: String): Boolean {
+        val safeFile = runCatching { resolveSafeKeystoreFile(context, fileName) }.getOrNull() ?: return false
+        if (!safeFile.exists()) return false
+        val p = prefs(context)
+        val sp = getSecret(p, "$KEY_PASS_PREFIX${safeFile.name}") ?: return false
+        val kp = getSecret(p, "$KEY_KEYPASS_PREFIX${safeFile.name}") ?: sp
+        setActiveKeystore(context, safeFile.name, alias, sp, kp)
+        return true
     }
 
     suspend fun listKeystores(context: Context): List<ReleaseKeystoreInfo> = withContext(Dispatchers.IO) {
@@ -161,7 +206,7 @@ object KeystoreManager {
             ?: return@withContext emptyList()
 
         files.mapNotNull { file ->
-            val storePass = p.getString("$KEY_PASS_PREFIX${file.name}", null) ?: return@mapNotNull null
+            val storePass = getSecret(p, "$KEY_PASS_PREFIX${file.name}") ?: return@mapNotNull null
             val preferredAlias = p.getString("$KEY_ALIAS_PREFIX${file.name}", null)
             runCatching {
                 val ks = KeyStore.getInstance("PKCS12")
@@ -183,7 +228,7 @@ object KeystoreManager {
         keyPassword: String
     ): Result<ReleaseKeystoreInfo> = withContext(Dispatchers.IO) {
         runCatching {
-            val file = File(keystoresDir(context), fileName)
+            val file = resolveSafeKeystoreFile(context, fileName)
             if (!file.exists()) throw IllegalStateException("ملف Keystore غير موجود.")
             val ks = KeyStore.getInstance("PKCS12")
             FileInputStream(file).use { fis -> ks.load(fis, storePassword.toCharArray()) }
@@ -216,9 +261,9 @@ object KeystoreManager {
         val p = prefs(context)
         val fileName = p.getString(KEY_ACTIVE_FILE, null) ?: return null
         val alias = p.getString(KEY_ACTIVE_ALIAS, null) ?: return null
-        val storePass = p.getString("$KEY_PASS_PREFIX$fileName", null) ?: return null
-        val keyPass = p.getString("$KEY_KEYPASS_PREFIX$fileName", storePass) ?: storePass
-        val file = File(keystoresDir(context), fileName)
+        val storePass = getSecret(p, "$KEY_PASS_PREFIX$fileName") ?: return null
+        val keyPass = getSecret(p, "$KEY_KEYPASS_PREFIX$fileName") ?: storePass
+        val file = runCatching { resolveSafeKeystoreFile(context, fileName) }.getOrNull() ?: return null
         if (!file.exists()) return null
 
         return runCatching {
@@ -280,14 +325,14 @@ object KeystoreManager {
     }
 
     fun deleteKeystore(context: Context, fileName: String): Boolean {
-        val file = File(keystoresDir(context), fileName)
+        val file = runCatching { resolveSafeKeystoreFile(context, fileName) }.getOrNull() ?: return false
         val p = prefs(context)
         val activeName = p.getString(KEY_ACTIVE_FILE, null)
         p.edit().apply {
-            remove("$KEY_PASS_PREFIX$fileName")
-            remove("$KEY_KEYPASS_PREFIX$fileName")
-            remove("$KEY_ALIAS_PREFIX$fileName")
-            if (activeName == fileName) {
+            remove("$KEY_PASS_PREFIX${file.name}")
+            remove("$KEY_KEYPASS_PREFIX${file.name}")
+            remove("$KEY_ALIAS_PREFIX${file.name}")
+            if (activeName == file.name) {
                 remove(KEY_ACTIVE_FILE)
                 remove(KEY_ACTIVE_ALIAS)
             }

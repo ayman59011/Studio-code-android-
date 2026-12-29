@@ -73,9 +73,7 @@
 | **الإصدار الحالي (`versionName`)** | `2.6.1` (`versionCode = 27`) |
 | **أدنى إصدار أندرويد (`minSdk`)** | `API 24` (Android 7.0 Nougat) |
 | **الإصدار المستهدف (`targetSdk`)** | `API 36` |
-| **ملف الحزمة المعتمد** | [`builds/debug/OmniDroid-Studio-v2.6.1-debug.apk`](./builds/debug/OmniDroid-Studio-v2.6.1-debug.apk) |
-| **الحجم الفعلي** | `38,695,643 bytes` (~36.90 MiB) |
-| **بصمة التحقق (`SHA-256`)** | `082d4b454326e3171d3109c4098a3f326348db5f28fbb9f5b8575621d45d2081` |
+| **ملف الحزمة المعتمد** | يُنشأ محلياً في `builds/debug/OmniDroid-Studio-v2.6.1-debug.apk` بعد تشغيل `./gradlew :app:assembleDebug` (غير مضمّن داخل المستودع) |
 | **سجل الإصدارات الكامل** | [`builds/VERSIONS.md`](./builds/VERSIONS.md) |
 
 ---
@@ -109,10 +107,10 @@
                    ├──────────────────────────────────────────┤
                    │ 1. SDK Manager (android.jar / JDK / NDK) │
                    │ 2. Dependency Resolver (HTTPS + Cache)   │
-                   │ 3. Resources (Binary XML / AAPT2 / ARSC) │
-                   │ 4. Compilers (Kotlin / ECJ / Rust/Cargo) │
-                   │ 5. D8 / R8 Bytecode -> classes.dex       │
-                   │ 6. ApkSig (v1/v2/v3) & 16KB Zipalign     │
+                   │ 3. Resources (Binary XML / ARSC / R.java)│
+                   │ 4. Compilers (Kotlin Lowering + ECJ)     │
+                   │ 5. D8 / R8 Bytecode -> classes.dex (26+) │
+                   │ 6. ApkSig (v1/v2/v3 APK, v1 AAB)         │
                    │ 7. Outputs: APK / AAB / AAR / JAR / ZIP  │
                    └──────────────────────────────────────────┘
 ```
@@ -128,8 +126,8 @@
 | **شاشة القوالب (وضعان للعرض)** | **20 قالباً جاهزاً** مع خيار في الإعدادات (وزر تبديل سريع) بين **الشبكة الكلاسيكية (`GRID`)** و**البطاقات الزجاجية ثلاثية الأبعاد (`GLASS_CAROUSEL`)** بالتمرير يميناً ويساراً. |
 | **الطرفية ووحدة التحكم (`v2.6.1`)** | طرفية موحّدة الألوان مع الثيم النشط، بحث فوري داخل المخرجات وسجل البناء والـ Logcat مع تمييز وعدّاد نتائج، تاريخ أوامر (`↑`/`↓` + لوحة منبثقة + مسح)، نسخ المخرجات بضغطة واحدة، أوامر مختصرة (`b`, `br`, `ba`, `cc`, `ct`, `cb`...)، تلوين أخطاء Rust (`error[E0xxx]`, `warning:`, `note:`) وروابط `file:line` القابلة للنقر، ومساحات لمس `48.dp`. |
 | **أدوات الفحص والتشخيص المدمجة** | عارض `Logcat` مفلتر (التطبيق / أحداث النظام / الاستثناءات / الوسوم)، تشخيصات المشروع، مراقب الأداء (CPU / RAM بوضع تحميل كسول عند فتح التبويب)، لوحة تشغيل الاختبارات، ومفتش حركة الشبكة (HTTP Inspector). |
-| **خط بناء وتوقيع حقيقي** | تجميع بايت كود Java/Kotlin عبر `ECJ` وطبقة التوافق `:java-compiler-compat` لبيئة Android ART، وتحزيم موارد XML الثنائية و`resources.arsc`، وتوليد أيقونات PNG ثنائية أصلية، وتصريف `classes.dex` عبر `D8/R8`، وتوقيع رقمي عبر `apksig`، وفحص الحزمة ومحتواها قبل التثبيت أو التصدير. |
-| **مدير الحزم والمكتبات (`SDK` و`Deps`)** | تنزيل وفك ضغط حزم Android SDK وOpenJDK وKotlin وAAPT2 وR8 وGradle وNDK وFlutter/Dart وRust/Cargo مباشرة داخل التطبيق، والبحث الحي وإدارة تبعيات `Maven Central` و`Google Maven` و`pub.dev` و`crates.io`. |
+| **خط بناء وتوقيع حقيقي** | تجميع بايت كود Java/Kotlin عبر `ECJ` وطبقة التوافق `:java-compiler-compat` لبيئة Android ART (مع تحويل مصدري `OnDeviceKotlinCompiler` لملفات Kotlin)، وتحزيم موارد XML الثنائية و`resources.arsc` (غير مضغوط `STORED`)، وتوليد أيقونات PNG ثنائية أصلية، وتصريف `classes.dex` عبر `D8/R8` (يتطلب Android 8.0 / API 26+ على الجهاز)، وتوقيع رقمي عبر `apksig`، وفحص الحزمة ومحتواها قبل التثبيت أو التصدير. |
+| **مدير الحزم والمكتبات (`SDK` و`Deps`)** | حزم مساعدة مدمجة داخل `app/src/main/assets/sdk/` (`core-lambda-stubs.jar`, `jvm-core-stubs.jar`, `sdk-catalog.json`)، مع تنزيل وفك ضغط حزم Android SDK وباقي المكتبات، والبحث الحي وإدارة تبعيات `Maven Central` و`Google Maven` و`pub.dev` و`crates.io` مع دعم استخدام ذاكرة `maven_cache` المحلية دون اتصال. |
 | **المساعد الذكي (OpenRouter)** | محادثة بملء الشاشة عبر **OpenRouter** (الوضع التلقائي `Auto` والنماذج المجانية فقط)، حفظ مفتاح API مشفّراً محلياً عبر `AndroidKeyStore (AES-256-GCM)`، نظام **مهارات (`AI Skills`)** مع 30 أيقونة واستيراد/تصدير JSON وMarkdown، إرفاق الصور والملفات، بحث ويب مدمج، تحليل وإصلاح أخطاء البناء، وسجل استهلاك التوكنز. |
 | **تكامل GitHub الكامل** | تسجيل الدخول عبر **Personal Access Token (`PAT`)** أو **GitHub OAuth Device Flow**، استنساخ المستودعات العامة والخاصة عبر الرابط أو `owner/repo`، إنشاء وربط المستودعات، إدارة الفروع، `Push` و`Pull` آمنان ضد ثغرات Zip-Slip، واستعراض وإنشاء **Releases** مع إرفاق ملفات `.apk`/`.aab` مباشرةً. |
 | **الأداء والتخزين المؤقت والتصميم** | حركات GPU خالصة عبر `graphicsLayer`، ذاكرة HTTP مؤقتة على القرص (`16 MB`)، ذاكرة مؤقتة لنماذج الذكاء الاصطناعي والخطوط، عزل سجلات الطرفية والبناء لكل مشروع، وتصميم موحّد بالكامل مع الثيم النشط وحواف ومكونات قياسية (`StudioShapes`, `StudioModalHeader`, `StudioEmptyState`). |
@@ -140,11 +138,11 @@
 
 | اللغة / الصيغة | الامتداد | التلوين النحوي | الفحص / الإكمال التلقائي | التكامل مع البناء / الحزم |
 | --- | --- | :---: | :---: | --- |
-| **Kotlin** | `.kt` | ✅ | ✅ | تصريف عبر محرك Kotlin/OnDeviceKotlinCompiler + ECJ + D8 |
+| **Kotlin** | `.kt` | ✅ | ✅ | تحويل مصدري عبر `OnDeviceKotlinCompiler` ثم `ECJ` + `D8` |
 | **Java** | `.java` | ✅ | ✅ | تصريف عبر ECJ + `:java-compiler-compat` + D8 أو JAR |
-| **XML** | `.xml` | ✅ | ✅ | مصمم مرئي حي + `AndroidBinaryXmlCompiler` / `AAPT2` |
+| **XML** | `.xml` | ✅ | ✅ | مصمم مرئي حي + `AndroidBinaryXmlCompiler` / `AAPT2Wrapper` |
 | **Dart / Flutter** | `.dart` | ✅ | ✅ | تحليل `pubspec.yaml` + حزمة مصدر Flutter ZIP + `pub.dev` |
-| **Rust** | `.rs` | ✅ | ✅ | تحليل صيغ/أخطاء + `cargo check/build/test` + `crates.io` |
+| **Rust** | `.rs` | ✅ | ✅ | تحليل صيغ/أخطاء + تصدير حزمة Rust `.zip` + `crates.io` |
 | **TOML (`Cargo.toml`)** | `.toml` | ✅ | ✅ | مزامنة وإدارة مكتبات Rust (`crates.io`) |
 | **Gradle / KTS** | `.gradle`, `.gradle.kts` | ✅ | ✅ | تحليل ومزامنة تبعيات Maven / Google Maven |
 | **JSON** | `.json` | ✅ | ✅ | قراءة إعدادات المكتبات والمهارات واستيراد/تصدير البيانات |
@@ -175,8 +173,8 @@
 | 15 | `java_app` | Java Application | Kotlin / Java | 21 | `.jar` (تنفيذي) |
 | 16 | `java_lib` | Java Library | Kotlin / Java | 21 | `.jar` |
 | 17 | `flutter` | Basic Flutter | Dart | 21 | Flutter `.zip` |
-| 18 | `rust_cli` | Rust CLI App | Rust | 21 | Rust Cargo `.tar.gz` |
-| 19 | `rust_lib` | Rust Library Crate | Rust | 21 | Rust Cargo `.tar.gz` |
+| 18 | `rust_cli` | Rust CLI App | Rust | 21 | Rust Cargo `.zip` |
+| 19 | `rust_lib` | Rust Library Crate | Rust | 21 | Rust Cargo `.zip` |
 | 20 | `rust_android` | Rust Android JNI | Rust + Kotlin | 24 | APK / AAB + JNI |
 
 > [!TIP]
@@ -334,8 +332,8 @@ OmniDroid-Studio/
 ### روابط سريعة لملفات مرجعية
 
 - [`builds/VERSIONS.md`](./builds/VERSIONS.md) — سجل الإصدارات الكامل والتغييرات وبصمات التحقق.
-- [`builds/debug/OmniDroid-Studio-v2.6.1-debug.apk`](./builds/debug/OmniDroid-Studio-v2.6.1-debug.apk) — آخر حزمة Debug APK مبنية وموقّعة.
-- [`app/build.gradle.kts`](./app/build.gradle.kts) — إعدادات الإصدار `2.6.1` ومهمة `archiveDebugApk`.
+- [`app/build.gradle.kts`](./app/build.gradle.kts) — إعدادات الإصدار `2.6.1` ومهمة `archiveDebugApk` و`R8` للإصدار النهائي.
+- [`app/src/main/assets/sdk/sdk-catalog.json`](./app/src/main/assets/sdk/sdk-catalog.json) — فهرس الحزم المساعدة المدمجة داخل التطبيق.
 - [`gradle/libs.versions.toml`](./gradle/libs.versions.toml) — قائمة جميع المكتبات وإصداراتها.
 - [`app/src/main/AndroidManifest.xml`](./app/src/main/AndroidManifest.xml) — قائمة الصلاحيات والإعدادات.
 - [`app/src/main/res/values/strings.xml`](./app/src/main/res/values/strings.xml) — النصوص الأساسية للتطبيق.
@@ -346,16 +344,14 @@ OmniDroid-Studio/
 
 ## 🚀 التثبيت والبناء من المصدر
 
-### الخيار 1: التثبيت المباشر على الجهاز (Debug APK)
+### الخيار 1: بناء حزمة APK محلياً ثم التثبيت
 
-1. نزّل ملف [`OmniDroid-Studio-v2.6.1-debug.apk`](./builds/debug/OmniDroid-Studio-v2.6.1-debug.apk) إلى جهاز أندرويد (Android 7.0 أو أحدث).
-2. تأكد من مطابقة بصمة `SHA-256` عند الرغبة:
-   ```bash
-   sha256sum OmniDroid-Studio-v2.6.1-debug.apk
-   # 082d4b454326e3171d3109c4098a3f326348db5f28fbb9f5b8575621d45d2081
-   ```
-3. اسمح بتثبيت التطبيقات من مصدر الملف ثم ثبّت الحزمة.
-4. من داخل التطبيق، افتح **مدير SDK** لتنزيل الحزم الأساسية المطلوبة لنوع مشروعك (مثل `android_sdk` و`android_build_tools` و`java_jdk` و`kotlin_compiler`).
+> [!NOTE]
+> ملف الحزمة المجمّعة (`builds/debug/OmniDroid-Studio-v2.6.1-debug.apk`) غير محفوظ داخل المستودع؛ يتم توليده تلقائياً عند تشغيل `./gradlew :app:assembleDebug` (أو استخدام `./gradlew :app:assembleRelease` للحصول على أفضل أداء تمرير بفضل `R8`).
+
+1. شغّل أمر البناء من جذر المشروع ثم ثبّت الحزمة الناتجة على جهاز أندرويد (Android 7.0+ للتشغيل، وAndroid 8.0 / API 26+ لتشغيل محرك `D8/R8` داخل التطبيق).
+2. اسمح بتثبيت التطبيقات من مصدر الملف ثم ثبّت الحزمة.
+3. من داخل التطبيق، افتح **مدير SDK** لتنزيل الحزم الأساسية المطلوبة لنوع مشروعك (مثل `android_sdk`).
 
 > [!IMPORTANT]
 > يعتمد مجلد `builds/debug/` سياسة الإبقاء على **آخر إصدار فقط**؛ حيث تقوم مهمة `archiveDebugApk` في [`app/build.gradle.kts`](./app/build.gradle.kts) تلقائياً بنقل الإصدار الجديد ذرياً وحذف الإصدارات الأقدم.

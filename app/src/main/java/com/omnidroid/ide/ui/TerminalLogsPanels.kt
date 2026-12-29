@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -312,7 +313,11 @@ fun LogcatPanel(
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                items(filteredLogs) { item ->
+                itemsIndexed(
+                    items = filteredLogs,
+                    key = { idx, item -> "${item.timestamp}_${item.tag}_${item.message.hashCode()}_$idx" },
+                    contentType = { _, item -> if (item.isStackTrace) "logcat_trace" else "logcat_row" }
+                ) { _, item ->
                     val color = when (item.level) {
                         LogLevel.ERROR, LogLevel.ASSERT -> Color(0xFFFF5252)
                         LogLevel.WARN -> Color(0xFFFFD740)
@@ -322,7 +327,7 @@ fun LogcatPanel(
                     }
 
                     if (item.isStackTrace) {
-                        val clickableErr = viewModel.parseClickableError(item.message)
+                        val clickableErr = remember(item.message) { viewModel.parseClickableError(item.message) }
                         Surface(
                             shape = StudioShapes.Card,
                             color = Color(0xFFFF5252).copy(alpha = 0.12f),
@@ -457,7 +462,11 @@ fun DiagnosticsPanel(
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(diagnostics) { diag ->
+            itemsIndexed(
+                items = diagnostics,
+                key = { idx, diag -> "${diag.line}_${diag.column}_${diag.message.hashCode()}_$idx" },
+                contentType = { _, _ -> "diagnostic_card" }
+            ) { _, diag ->
                 val color = if (diag.severity == DiagnosticSeverity.ERROR) Color(0xFFFF5252) else Color(0xFFFFB300)
                 Surface(
                     shape = StudioShapes.Card,
@@ -702,7 +711,11 @@ fun BuildLogPanel(
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                items(filteredLogs) { entry ->
+                itemsIndexed(
+                    items = filteredLogs,
+                    key = { idx, entry -> "${entry.id}_$idx" },
+                    contentType = { _, _ -> "build_log_row" }
+                ) { _, entry ->
                     val isClickable = entry.file != null && entry.line != null
                     Row(
                         modifier = Modifier

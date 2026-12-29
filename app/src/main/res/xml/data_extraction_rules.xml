@@ -1,19 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="omnidroid_keystores.xml" />
+        <exclude domain="sharedpref" path="omnidroid_github_secure_prefs.xml" />
+        <exclude domain="sharedpref" path="omnidroid_openrouter_secure_prefs.xml" />
+        <exclude domain="file" path="keystores/" />
+        <exclude domain="file" path="sdk_packages/" />
+        <exclude domain="file" path="maven_cache/" />
+        <exclude domain="file" path="toolchain/" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="omnidroid_keystores.xml" />
+        <exclude domain="sharedpref" path="omnidroid_github_secure_prefs.xml" />
+        <exclude domain="sharedpref" path="omnidroid_openrouter_secure_prefs.xml" />
+        <exclude domain="file" path="keystores/" />
     </device-transfer>
-    -->
 </data-extraction-rules>

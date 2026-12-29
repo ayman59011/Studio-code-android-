@@ -68,8 +68,8 @@ class AiWebSearchEngine(
 
     suspend fun fetchUrlText(rawUrl: String, maxChars: Int = 6000): Result<String> = withContext(Dispatchers.IO) {
         val cleanUrl = rawUrl.trim()
-        if (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://")) {
-            return@withContext Result.failure(IllegalArgumentException("الرابط يجب أن يبدأ بـ http أو https."))
+        if (!isSafePublicHttpUrl(cleanUrl)) {
+            return@withContext Result.failure(IllegalArgumentException("تم رفض الرابط غير الآمن (يجب أن يكون رابط http/https عاماً)."))
         }
         runCatching {
             val req = Request.Builder()
@@ -98,6 +98,7 @@ class AiWebSearchEngine(
 
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun fetchViaHiddenBrowser(url: String): String? {
+        if (!isSafePublicHttpUrl(url)) return null
         val appCtx = context?.applicationContext ?: return null
         return withTimeoutOrNull(9_000L) {
             withContext(Dispatchers.Main) {
@@ -116,11 +117,29 @@ class AiWebSearchEngine(
                         val wv = WebView(appCtx)
                         webView = wv
                         wv.settings.javaScriptEnabled = true
-                        wv.settings.domStorageEnabled = true
+                        wv.settings.domStorageEnabled = false
+                        wv.settings.databaseEnabled = false
+                        wv.settings.allowFileAccess = false
+                        wv.settings.allowContentAccess = false
+                        @Suppress("DEPRECATION")
+                        wv.settings.allowFileAccessFromFileURLs = false
+                        @Suppress("DEPRECATION")
+                        wv.settings.allowUniversalAccessFromFileURLs = false
+                        wv.settings.javaScriptCanOpenWindowsAutomatically = false
+                        wv.settings.setSupportMultipleWindows(false)
+                        wv.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         wv.settings.loadsImagesAutomatically = false
                         wv.settings.blockNetworkImage = true
                         wv.settings.userAgentString = USER_AGENT
                         wv.webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val nextUrl = request?.url?.toString().orEmpty()
+                                return !isSafePublicHttpUrl(nextUrl)
+                            }
+
                             override fun onPageFinished(view: WebView?, loadedUrl: String?) {
                                 if (!cont.isActive) return
                                 wv.evaluateJavascript("(document.body && document.body.innerText) ? document.body.innerText : document.documentElement.outerHTML") { raw ->
@@ -155,6 +174,31 @@ class AiWebSearchEngine(
     companion object {
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+
+        fun isSafePublicHttpUrl(rawUrl: String): Boolean {
+            val uri = runCatching { java.net.URI(rawUrl.trim()) }.getOrNull() ?: return false
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme != "http" && scheme != "https") return false
+            val host = uri.host?.lowercase()?.trim('[', ']') ?: return false
+            if (host.isBlank() || host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+                return false
+            }
+            if (host == "0.0.0.0" || host == "::1" || host.startsWith("fe80:") ||
+                host.startsWith("fc") || host.startsWith("fd")
+            ) {
+                return false
+            }
+            val ipv4Match = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matchEntire(host)
+            if (ipv4Match != null) {
+                val o1 = ipv4Match.groupValues[1].toIntOrNull() ?: return false
+                val o2 = ipv4Match.groupValues[2].toIntOrNull() ?: return false
+                if (o1 == 127 || o1 == 10 || o1 == 0) return false
+                if (o1 == 169 && o2 == 254) return false
+                if (o1 == 192 && o2 == 168) return false
+                if (o1 == 172 && o2 in 16..31) return false
+            }
+            return true
+        }
 
         fun defaultHttpClient(): OkHttpClient = IdeNetworkTrafficRecorder.client.newBuilder()
             .connectTimeout(15, TimeUnit.SECONDS)

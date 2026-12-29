@@ -135,7 +135,7 @@ object APKSigner {
                 .setInputApk(unsignedFile)
                 .setOutputApk(signedStageFile)
                 .setMinSdkVersion(project.minSdk.coerceAtLeast(21))
-                .setCreatedBy("OmniDroid Studio 2.4.1")
+                .setCreatedBy("OmniDroid Studio ${com.example.BuildConfig.VERSION_NAME}")
                 .setV1SigningEnabled(true)
                 .setV2SigningEnabled(!isAab)
                 .setV3SigningEnabled(!isAab)
@@ -284,7 +284,7 @@ object APKSigner {
                 .setInputApk(unsignedFile)
                 .setOutputApk(outputFile)
                 .setMinSdkVersion(24)
-                .setCreatedBy("OmniDroid Studio 2.4.1")
+                .setCreatedBy("OmniDroid Studio ${com.example.BuildConfig.VERSION_NAME}")
                 .setV1SigningEnabled(true)
                 .setV2SigningEnabled(!isAab)
                 .setV3SigningEnabled(!isAab)
@@ -423,7 +423,7 @@ object APKSigner {
 
             val manifestContent = buildString {
                 appendLine("Manifest-Version: 1.0")
-                appendLine("Created-By: OmniDroid Studio 2.4.1")
+                appendLine("Created-By: OmniDroid Studio ${com.example.BuildConfig.VERSION_NAME}")
                 if (project.type == ProjectType.JAVA_APP) {
                     appendLine("Main-Class: ${project.packageName}.App")
                 }

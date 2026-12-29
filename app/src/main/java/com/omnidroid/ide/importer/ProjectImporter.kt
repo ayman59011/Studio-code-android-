@@ -53,11 +53,18 @@ object ProjectImporter {
         }
     }
 
+    private const val MAX_ZIP_ENTRIES = 5_000
+    private const val MAX_SINGLE_ENTRY_BYTES = 32L * 1024L * 1024L
+    private const val MAX_TOTAL_EXTRACTED_BYTES = 150L * 1024L * 1024L
+
     suspend fun inspectZipStream(inputStream: InputStream): List<ZipEntryInfo> = withContext(Dispatchers.IO) {
         val entries = mutableListOf<ZipEntryInfo>()
         ZipInputStream(BufferedInputStream(inputStream)).use { zis ->
             var entry: ZipEntry? = zis.nextEntry
             while (entry != null) {
+                if (entries.size >= MAX_ZIP_ENTRIES) {
+                    throw SecurityException("ملف ZIP يتجاوز الحد الأقصى المسموح به من الملفات ($MAX_ZIP_ENTRIES).")
+                }
                 val cleanPath = entry.name.replace("\\", "/")
                 val name = cleanPath.trimEnd('/').substringAfterLast('/')
                 entries.add(
@@ -109,10 +116,17 @@ object ProjectImporter {
 
         val destCanonicalPath = targetDir.canonicalPath
         var extractedCount = 0
+        var totalEntriesSeen = 0
+        var totalBytesExtracted = 0L
+        val buffer = ByteArray(8192)
 
         ZipInputStream(BufferedInputStream(inputStream)).use { zis ->
             var entry: ZipEntry? = zis.nextEntry
             while (entry != null) {
+                totalEntriesSeen++
+                if (totalEntriesSeen > MAX_ZIP_ENTRIES) {
+                    throw SecurityException("تم إيقاف الاستخراج: ملف ZIP يتجاوز الحد الأقصى للملفات ($MAX_ZIP_ENTRIES).")
+                }
                 val targetFile = File(targetDir, entry.name)
                 val targetCanonicalPath = targetFile.canonicalPath
 
@@ -126,8 +140,18 @@ object ProjectImporter {
                     targetFile.mkdirs()
                 } else {
                     targetFile.parentFile?.mkdirs()
+                    var entryBytes = 0L
                     FileOutputStream(targetFile).use { fos ->
-                        zis.copyTo(fos)
+                        while (true) {
+                            val read = zis.read(buffer)
+                            if (read <= 0) break
+                            entryBytes += read
+                            totalBytesExtracted += read
+                            if (entryBytes > MAX_SINGLE_ENTRY_BYTES || totalBytesExtracted > MAX_TOTAL_EXTRACTED_BYTES) {
+                                throw SecurityException("تم إيقاف الاستخراج: حجم ملف ZIP بعد فك الضغط يتجاوز الحد الآمن.")
+                            }
+                            fos.write(buffer, 0, read)
+                        }
                     }
                     extractedCount++
                 }

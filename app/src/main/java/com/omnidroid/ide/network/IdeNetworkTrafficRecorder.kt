@@ -132,28 +132,29 @@ object IdeNetworkTrafficRecorder {
         val reqHeaders = (0 until request.headers.size).map { idx ->
             val headerName = request.headers.name(idx)
             val rawVal = request.headers.value(idx)
-            val safeVal = if (headerName.equals("Authorization", ignoreCase = true) ||
-                headerName.equals("Cookie", ignoreCase = true) ||
-                headerName.equals("X-Auth-Token", ignoreCase = true)
-            ) {
-                "[REDACTED]"
-            } else {
-                rawVal
-            }
-            HttpHeader(headerName, safeVal)
+            HttpHeader(headerName, if (isSensitiveHeader(headerName)) "[REDACTED]" else rawVal)
         }
         val reqContentType = request.body?.contentType()?.toString()
             ?: request.header("Content-Type")
             ?: "text/plain"
-        val reqBodyStr = request.body?.let { body ->
+        val isReqTextual = reqContentType.contains("json", true) ||
+            reqContentType.contains("xml", true) ||
+            reqContentType.contains("text", true) ||
+            reqContentType.contains("x-www-form-urlencoded", true)
+        val declaredReqLen = runCatching { request.body?.contentLength() ?: -1L }.getOrDefault(-1L)
+        val reqBodyStr = request.body?.takeIf {
+            isRecording && !it.isOneShot() && !it.isDuplex() && isReqTextual && declaredReqLen in 1L..16_384L
+        }?.let { body ->
             runCatching {
                 val buf = okio.Buffer()
                 body.writeTo(buf)
-                buf.readUtf8().take(16_384)
+                redactSensitiveBody(buf.readUtf8().take(16_384))
             }.getOrNull()
         }
-        val reqSize = runCatching { request.body?.contentLength() ?: 0L }.getOrDefault(0L)
+        val reqSize = declaredReqLen.coerceAtLeast(0L)
             .coerceAtLeast(reqBodyStr?.toByteArray()?.size?.toLong() ?: 0L)
+        val safeUrl = redactSensitiveUrl(request.url.toString())
+        val safeQuery = redactSensitiveQuery(request.url.encodedQuery)
 
         try {
             val response = chain.proceed(request)
@@ -178,7 +179,9 @@ object IdeNetworkTrafficRecorder {
             }
 
             val respHeaders = (0 until response.headers.size).map { idx ->
-                HttpHeader(response.headers.name(idx), response.headers.value(idx))
+                val headerName = response.headers.name(idx)
+                val rawVal = response.headers.value(idx)
+                HttpHeader(headerName, if (isSensitiveHeader(headerName)) "[REDACTED]" else rawVal)
             }
             val contentType = response.header("Content-Type") ?: "application/octet-stream"
             val isTextual = contentType.contains("json", true) ||
@@ -190,10 +193,10 @@ object IdeNetworkTrafficRecorder {
             var respBodyPreview: String? = null
             var respSize = response.header("Content-Length")?.toLongOrNull() ?: -1L
 
-            if (isTextual) {
+            if (isTextual && isRecording) {
                 val peekText = runCatching { response.peekBody(32_768L).string() }.getOrNull()
                 if (peekText != null) {
-                    respBodyPreview = peekText
+                    respBodyPreview = redactSensitiveBody(peekText)
                     if (respSize < 0L) respSize = peekText.toByteArray(Charsets.UTF_8).size.toLong()
                 }
             } else if (respSize < 0L) {
@@ -207,10 +210,10 @@ object IdeNetworkTrafficRecorder {
                 val item = NetworkTrafficItem(
                     timestamp = startMs,
                     method = reqMethod,
-                    url = request.url.toString(),
+                    url = safeUrl,
                     host = request.url.host,
                     path = request.url.encodedPath.ifBlank { "/" } +
-                        (request.url.encodedQuery?.let { "?$it" } ?: ""),
+                        (safeQuery?.let { "?$it" } ?: ""),
                     statusCode = response.code,
                     statusMessage = response.message.ifBlank { "HTTP ${response.code}" },
                     requestHeaders = reqHeaders,
@@ -237,7 +240,7 @@ object IdeNetworkTrafficRecorder {
             IdeLogBus.log(
                 level = if (response.code >= 400) LogLevel.WARN else LogLevel.INFO,
                 tag = "OkHttp",
-                message = "${reqMethod.name} ${request.url} -> ${response.code} (${finalTotalMs}ms)"
+                message = "${reqMethod.name} $safeUrl -> ${response.code} (${finalTotalMs}ms)"
             )
 
             response
@@ -349,6 +352,57 @@ object IdeNetworkTrafficRecorder {
         }
     }
 
+    private val SENSITIVE_HEADERS = setOf(
+        "authorization",
+        "proxy-authorization",
+        "cookie",
+        "set-cookie",
+        "x-auth-token",
+        "x-api-key",
+        "api-key",
+        "x-github-token"
+    )
+
+    private val SENSITIVE_QUERY_KEYS = setOf(
+        "token", "access_token", "refresh_token", "api_key", "apikey",
+        "key", "secret", "client_secret", "code", "password"
+    )
+
+    private val SENSITIVE_JSON_FIELD_REGEX = Regex(
+        """("(?:access_token|refresh_token|id_token|client_secret|api_key|apiKey|token|password|secret)"\s*:\s*")([^"]+)(")""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun isSensitiveHeader(name: String): Boolean =
+        name.lowercase() in SENSITIVE_HEADERS
+
+    private fun redactSensitiveQuery(encodedQuery: String?): String? {
+        if (encodedQuery.isNullOrBlank()) return encodedQuery
+        return encodedQuery.split('&').joinToString("&") { pair ->
+            val eqIdx = pair.indexOf('=')
+            if (eqIdx <= 0) return@joinToString pair
+            val k = pair.substring(0, eqIdx)
+            if (k.lowercase() in SENSITIVE_QUERY_KEYS) "$k=[REDACTED]" else pair
+        }
+    }
+
+    private fun redactSensitiveUrl(rawUrl: String): String {
+        val qIdx = rawUrl.indexOf('?')
+        if (qIdx < 0) return rawUrl
+        val hashIdx = rawUrl.indexOf('#', startIndex = qIdx)
+        val base = rawUrl.substring(0, qIdx)
+        val query = if (hashIdx >= 0) rawUrl.substring(qIdx + 1, hashIdx) else rawUrl.substring(qIdx + 1)
+        val fragment = if (hashIdx >= 0) rawUrl.substring(hashIdx) else ""
+        val safeQuery = redactSensitiveQuery(query)
+        return "$base?$safeQuery$fragment"
+    }
+
+    private fun redactSensitiveBody(body: String): String {
+        return SENSITIVE_JSON_FIELD_REGEX.replace(body) { m ->
+            "${m.groupValues[1]}[REDACTED]${m.groupValues[3]}"
+        }
+    }
+
     suspend fun executeLiveRequest(
         method: HttpMethod,
         url: String,
@@ -368,7 +422,7 @@ object IdeNetworkTrafficRecorder {
             val request = Request.Builder()
                 .url(trimmed)
                 .method(method.name, reqBody)
-                .header("User-Agent", "OmniDroid-Studio/1.7.0")
+                .header("User-Agent", "OmniDroid-Studio/${com.example.BuildConfig.VERSION_NAME}")
                 .build()
 
             client.newCall(request).execute().use { resp ->

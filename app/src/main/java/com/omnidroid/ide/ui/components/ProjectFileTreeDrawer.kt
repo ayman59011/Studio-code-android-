@@ -416,9 +416,18 @@ fun ProjectFileTreeDrawer(
                     ) {
                         if (searchQuery.isNotBlank()) {
                             // Flat search results
-                            val filteredFiles = files.filter { it.name.contains(searchQuery, ignoreCase = true) || it.path.contains(searchQuery, ignoreCase = true) }
+                            val filteredFiles = remember(files, searchQuery) {
+                                files.filter {
+                                    it.name.contains(searchQuery, ignoreCase = true) ||
+                                        it.path.contains(searchQuery, ignoreCase = true)
+                                }
+                            }
                             LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                items(filteredFiles) { file ->
+                                items(
+                                    items = filteredFiles,
+                                    key = { it.id },
+                                    contentType = { "search_file" }
+                                ) { file ->
                                     TreeFileItem(
                                         file = file,
                                         depth = 0,
@@ -434,35 +443,73 @@ fun ProjectFileTreeDrawer(
                                 }
                             }
                         } else {
-                            // Hierarchical Recursive FileTree with Android Conventions
+                            // Virtualized hierarchical FileTree with Android Conventions
                             val fileTreeNodes = remember(files) { buildFileTreeStructure(files) }
                             var collapsedSet by remember(project.id) { mutableStateOf(setOf("build", "app/build", ".idea")) }
+                            val flatRows = remember(fileTreeNodes, collapsedSet) {
+                                buildList<Pair<FileTreeNode, Int>> {
+                                    fun flatten(nodes: List<FileTreeNode>, depth: Int) {
+                                        for (n in nodes) {
+                                            add(n to depth)
+                                            if (n is FileTreeNode.DirectoryNode && !collapsedSet.contains(n.path)) {
+                                                flatten(n.children, depth + 1)
+                                            }
+                                        }
+                                    }
+                                    flatten(fileTreeNodes, 0)
+                                }
+                            }
 
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = 4.dp, vertical = 6.dp)
                             ) {
-                                item {
-                                    FileTree(
-                                        nodes = fileTreeNodes,
-                                        depth = 0,
-                                        activeFileId = activeFile?.id,
-                                        collapsedPaths = collapsedSet,
-                                        onToggleCollapse = { path ->
-                                            collapsedSet = if (collapsedSet.contains(path)) collapsedSet - path else collapsedSet + path
-                                        },
-                                        onFileSelected = { file ->
-                                            onOpenFile(file)
-                                            onCloseDrawer()
-                                        },
-                                        onActionClick = { node ->
-                                            when (node) {
-                                                is FileTreeNode.DirectoryNode -> targetNodeForAction = TreeNode.DirectoryNode(node.path, node.name)
-                                                is FileTreeNode.FileNode -> targetNodeForAction = TreeNode.FileNode(node.path, node.name, node.file)
-                                            }
+                                items(
+                                    items = flatRows,
+                                    key = { (node, _) ->
+                                        when (node) {
+                                            is FileTreeNode.DirectoryNode -> "dir:${node.path}"
+                                            is FileTreeNode.FileNode -> "file:${node.file.id}"
                                         }
-                                    )
+                                    },
+                                    contentType = { (node, _) ->
+                                        if (node is FileTreeNode.DirectoryNode) "tree_dir" else "tree_file"
+                                    }
+                                ) { (node, depth) ->
+                                    when (node) {
+                                        is FileTreeNode.DirectoryNode -> {
+                                            TreeDirectoryItem(
+                                                dir = TreeNode.DirectoryNode(node.path, node.name),
+                                                depth = depth,
+                                                isCollapsed = collapsedSet.contains(node.path),
+                                                onToggle = {
+                                                    collapsedSet = if (collapsedSet.contains(node.path)) {
+                                                        collapsedSet - node.path
+                                                    } else {
+                                                        collapsedSet + node.path
+                                                    }
+                                                },
+                                                onMenuClick = {
+                                                    targetNodeForAction = TreeNode.DirectoryNode(node.path, node.name)
+                                                }
+                                            )
+                                        }
+                                        is FileTreeNode.FileNode -> {
+                                            TreeFileItem(
+                                                file = node.file,
+                                                depth = depth,
+                                                isActive = node.file.id == activeFile?.id,
+                                                onOpenFile = {
+                                                    onOpenFile(node.file)
+                                                    onCloseDrawer()
+                                                },
+                                                onMenuClick = {
+                                                    targetNodeForAction = TreeNode.FileNode(node.path, node.name, node.file)
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -52,6 +52,7 @@ object RealDependencyResolver {
 
     suspend fun verifyProjectDependencies(
         files: List<IdeFile>,
+        cacheDir: java.io.File? = null,
         onLog: (String) -> Unit = {}
     ): DependencyVerificationReport = withContext(Dispatchers.IO) {
         val startTime = System.currentTimeMillis()
@@ -165,6 +166,29 @@ object RealDependencyResolver {
                     val f = FailedDependencyResult(raw, "Empty version segment in coordinate '$raw'")
                     failed.add(f)
                     emit("  ✗ [ERROR] ${f.reason}")
+                    continue
+                }
+
+                val cachedJar = if (cacheDir != null && version.isNotBlank()) {
+                    java.io.File(cacheDir, "${group}_$artifact-$version.jar")
+                        .takeIf { it.isFile && it.length() > 22L }
+                } else null
+                if (cachedJar != null) {
+                    val cachedPom = java.io.File(cacheDir, "${group}_$artifact-$version.deps")
+                    val transDeps = if (cachedPom.isFile) {
+                        cachedPom.readLines().map { it.trim() }.filter { it.isNotBlank() && it != "__NONE__" }
+                    } else emptyList()
+                    verified.add(
+                        VerifiedDependencyResult(
+                            coordinate = "$group:$artifact:$version",
+                            repository = "Local maven_cache (Offline)",
+                            resolvedVersion = version,
+                            pomOrMetaSizeBytes = cachedJar.length(),
+                            latencyMs = 1L,
+                            transitiveDependencies = transDeps
+                        )
+                    )
+                    emit("  ✓ [Cache] $group:$artifact:$version (${cachedJar.length()}B, offline ready)")
                     continue
                 }
 
@@ -691,7 +715,7 @@ object RealDependencyResolver {
         return try {
             val req = Request.Builder()
                 .url(url)
-                .header("User-Agent", "OmniDroidStudio/2.5.2 (android-ide)")
+                .header("User-Agent", "OmniDroidStudio/${com.example.BuildConfig.VERSION_NAME} (android-ide)")
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->
@@ -773,7 +797,7 @@ object RealDependencyResolver {
         return try {
             val req = Request.Builder()
                 .url("https://crates.io/api/v1/crates/$crateName")
-                .header("User-Agent", "OmniDroidStudio/2.5.2 (android-ide)")
+                .header("User-Agent", "OmniDroidStudio/${com.example.BuildConfig.VERSION_NAME} (android-ide)")
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->

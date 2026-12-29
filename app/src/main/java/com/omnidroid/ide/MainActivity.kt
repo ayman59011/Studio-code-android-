@@ -199,45 +199,69 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = appThemeColors.background
                     ) {
-                        var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-                        val authScope = rememberCoroutineScope()
-
-                        DisposableEffect(Unit) {
-                            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-                                currentUser = firebaseAuth.currentUser
-                            }
-                            Firebase.auth.addAuthStateListener(listener)
-                            onDispose {
-                                Firebase.auth.removeAuthStateListener(listener)
-                            }
+                        val firebaseReady = remember {
+                            runCatching {
+                                com.google.firebase.FirebaseApp.getApps(this@MainActivity).isNotEmpty()
+                            }.getOrDefault(false)
                         }
 
-                        val user = currentUser
-                        if (user == null) {
-                            AuthScreen(
-                                onSignedIn = {
-                                    currentUser = Firebase.auth.currentUser
-                                }
-                            )
-                        } else {
-                            val uid = user.uid
-                            val email = user.email ?: user.displayName ?: uid
-                            key(uid) {
-                                val ideViewModel: IDEViewModel = viewModel(key = "ide_$uid")
-                                val consoleViewModel: ConsoleViewModel = viewModel(key = "console_$uid")
-                                val buildLogViewModel: BuildLogViewModel = viewModel(key = "buildlog_$uid")
+                        if (!firebaseReady) {
+                            key("local_offline_user") {
+                                val ideViewModel: IDEViewModel = viewModel(key = "ide_local")
+                                val consoleViewModel: ConsoleViewModel = viewModel(key = "console_local")
+                                val buildLogViewModel: BuildLogViewModel = viewModel(key = "buildlog_local")
                                 IDEHomeScreen(
                                     viewModel = ideViewModel,
                                     consoleViewModel = consoleViewModel,
                                     buildLogViewModel = buildLogViewModel,
-                                    currentUserId = uid,
-                                    currentUserEmail = email,
-                                    onSignOut = {
-                                        authScope.launch {
-                                            GoogleAuthManager.signOut(this@MainActivity)
-                                        }
+                                    currentUserId = "local",
+                                    currentUserEmail = "Local Offline Mode",
+                                    onSignOut = {}
+                                )
+                            }
+                        } else {
+                            var currentUser by remember {
+                                mutableStateOf(runCatching { Firebase.auth.currentUser }.getOrNull())
+                            }
+                            val authScope = rememberCoroutineScope()
+
+                            DisposableEffect(Unit) {
+                                val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                                    currentUser = firebaseAuth.currentUser
+                                }
+                                runCatching { Firebase.auth.addAuthStateListener(listener) }
+                                onDispose {
+                                    runCatching { Firebase.auth.removeAuthStateListener(listener) }
+                                }
+                            }
+
+                            val user = currentUser
+                            if (user == null) {
+                                AuthScreen(
+                                    onSignedIn = {
+                                        currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
                                     }
                                 )
+                            } else {
+                                val uid = user.uid
+                                val email = user.email ?: user.displayName ?: uid
+                                key(uid) {
+                                    val ideViewModel: IDEViewModel = viewModel(key = "ide_$uid")
+                                    val consoleViewModel: ConsoleViewModel = viewModel(key = "console_$uid")
+                                    val buildLogViewModel: BuildLogViewModel = viewModel(key = "buildlog_$uid")
+                                    IDEHomeScreen(
+                                        viewModel = ideViewModel,
+                                        consoleViewModel = consoleViewModel,
+                                        buildLogViewModel = buildLogViewModel,
+                                        currentUserId = uid,
+                                        currentUserEmail = email,
+                                        onSignOut = {
+                                            authScope.launch {
+                                                GoogleAuthManager.signOut(this@MainActivity)
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

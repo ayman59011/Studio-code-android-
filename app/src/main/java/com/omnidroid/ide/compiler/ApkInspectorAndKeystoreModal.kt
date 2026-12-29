@@ -554,13 +554,14 @@ fun ApkInspectorAndKeystoreModal(
                                         if (!ks.isActive) {
                                             OutlinedButton(
                                                 onClick = {
-                                                    val prefs = context.getSharedPreferences("omnidroid_keystores", android.content.Context.MODE_PRIVATE)
-                                                    val sp = prefs.getString("store_pass_${ks.fileName}", "") ?: ""
-                                                    val kp = prefs.getString("key_pass_${ks.fileName}", sp) ?: sp
-                                                    KeystoreManager.setActiveKeystore(context, ks.fileName, ks.alias, sp, kp)
+                                                    val activated = KeystoreManager.activateExistingKeystore(context, ks.fileName, ks.alias)
                                                     scope.launch {
                                                         keystores = KeystoreManager.listKeystores(context)
-                                                        ksFeedback = "تم تفعيل ${ks.fileName} لتوقيع إصدارات Release."
+                                                        ksFeedback = if (activated) {
+                                                            "تم تفعيل ${ks.fileName} لتوقيع إصدارات Release."
+                                                        } else {
+                                                            "تعذر تفعيل ${ks.fileName} لتوقيع الإصدارات."
+                                                        }
                                                     }
                                                 },
                                                 modifier = Modifier.heightIn(min = 40.dp)

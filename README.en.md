@@ -73,9 +73,7 @@
 | **Current Version (`versionName`)** | `2.6.1` (`versionCode = 27`) |
 | **Minimum Android (`minSdk`)** | `API 24` (Android 7.0 Nougat) |
 | **Target Android (`targetSdk`)** | `API 36` |
-| **Release Archive Path** | [`builds/debug/OmniDroid-Studio-v2.6.1-debug.apk`](./builds/debug/OmniDroid-Studio-v2.6.1-debug.apk) |
-| **File Size** | `38,695,643 bytes` (~36.90 MiB) |
-| **SHA-256 Checksum** | `082d4b454326e3171d3109c4098a3f326348db5f28fbb9f5b8575621d45d2081` |
+| **Build Output Path** | Generated locally at `builds/debug/OmniDroid-Studio-v2.6.1-debug.apk` via `./gradlew :app:assembleDebug` (not committed to git) |
 | **Full Changelog (Arabic)** | [`builds/VERSIONS.md`](./builds/VERSIONS.md) |
 
 ---
@@ -109,10 +107,10 @@
                    ├──────────────────────────────────────────┤
                    │ 1. SDK Manager (android.jar / JDK / NDK) │
                    │ 2. Dependency Resolver (HTTPS + Cache)   │
-                   │ 3. Resources (Binary XML / AAPT2 / ARSC) │
-                   │ 4. Compilers (Kotlin / ECJ / Rust/Cargo) │
-                   │ 5. D8 / R8 Bytecode -> classes.dex       │
-                   │ 6. ApkSig (v1/v2/v3) & 16KB Zipalign     │
+                   │ 3. Resources (Binary XML / ARSC / R.java)│
+                   │ 4. Compilers (Kotlin Lowering + ECJ)     │
+                   │ 5. D8 / R8 Bytecode -> classes.dex (26+) │
+                   │ 6. ApkSig (v1/v2/v3 APK, v1 AAB)         │
                    │ 7. Outputs: APK / AAB / AAR / JAR / ZIP  │
                    └──────────────────────────────────────────┘
 ```
@@ -128,9 +126,9 @@
 | **Templates Hub (2 Display Modes)** | **20 ready-to-use templates** with a Settings toggle (and quick header switch) between **Classic Grid (`GRID`)** and **3D Glass Carousel (`GLASS_CAROUSEL`)** horizontal paging. |
 | **Unified Terminal Console (`v2.6.1`)** | Fully theme-linked UI, instant search inside terminal, build logs, and Logcat with match counts/highlights, interactive command history (`↑`/`↓` + expandable panel + clear), one-tap clipboard copy, command aliases (`b`, `br`, `ba`, `cc`, `ct`, `cb`, etc.), Rust error highlighting (`error[E0xxx]`, `warning:`, `note:`), clickable `file:line` jumps, and `48.dp` accessible touch targets. |
 | **Built-In Diagnostics & Tools** | Filterable `Logcat` (App / System / Stack Traces / Tags), Diagnostics view, lazily-initialized Performance Profiler (CPU/RAM), Test Execution Dashboard, and HTTP Network Traffic Inspector. |
-| **Real Build & Signing Pipeline** | On-device Kotlin/Java compilation via `ECJ` + `:java-compiler-compat` ART compatibility layer, binary XML & `resources.arsc` generation, genuine PNG icon generation, `D8/R8` dexing into `classes.dex`, `apksig` v1/v2/v3 signing, 16KB `zipalign`, and pre-install package verification. |
-| **In-App SDK & Dependency Manager** | Downloads and extracts Android SDKs, OpenJDK, Kotlin Compiler, AAPT2, R8, Gradle, NDK, Flutter/Dart, and Rust/Cargo directly on device, plus live dependency lookup across `Maven Central`, `Google Maven`, `pub.dev`, and `crates.io`. |
-| **OpenRouter AI Assistant** | Full-screen assistant powered by **OpenRouter** (`Auto` and free models only), local `AndroidKeyStore (AES-256-GCM)` encrypted API key storage, customizable **AI Skills** (30 icons, JSON/Markdown import & export), file/image attachments, built-in web search, build-error diagnosis & fix flow, and token usage logs. |
+| **Real Build & Signing Pipeline** | On-device Java/Kotlin compilation via `OnDeviceKotlinCompiler` source lowering + `ECJ` + `:java-compiler-compat` ART compatibility layer, binary XML & uncompressed `resources.arsc` (`STORED`) generation, genuine PNG icon generation, `D8/R8` dexing into `classes.dex` (requires Android 8.0 / API 26+ on device), `apksig` v1/v2/v3 APK signing (v1 for AAB), and pre-install package verification. |
+| **In-App SDK & Dependency Manager** | Bundled clean-room helpers under `app/src/main/assets/sdk/` (`core-lambda-stubs.jar`, `jvm-core-stubs.jar`, `sdk-catalog.json`), SDK downloads, and live dependency lookup across `Maven Central`, `Google Maven`, `pub.dev`, and `crates.io` with offline `maven_cache` reuse. |
+| **OpenRouter AI Assistant** | Full-screen assistant powered by **OpenRouter** (`Auto` and free models only), local `AndroidKeyStore (AES-256-GCM)` encrypted API key storage, customizable **AI Skills** (30 icons, JSON/Markdown import & export), file/image attachments, built-in web search (SSRF-guarded), build-error diagnosis & fix flow, and token usage logs. |
 | **Full GitHub Integration** | Sign in with **Personal Access Token (`PAT`)** or **GitHub OAuth Device Flow**, clone public/private repos via URL or `owner/repo`, create & link repos, branch management, safe `Push`/`Pull` with Zip-Slip protection, and **Releases** management with direct `.apk`/`.aab` asset uploads. |
 | **Performance, Caching & Unified UI** | GPU-accelerated animations via `graphicsLayer`, `16 MB` disk HTTP cache, TTL caches for AI models/fonts, per-project isolated terminal/build logs, and unified design tokens (`StudioShapes`, `StudioModalHeader`, `StudioEmptyState`, `48.dp` touch targets). |
 
@@ -140,11 +138,11 @@
 
 | Language / Format | Extension | Syntax Highlighting | Lint & Completion | Build / Package Integration |
 | --- | --- | :---: | :---: | --- |
-| **Kotlin** | `.kt` | ✅ | ✅ | OnDeviceKotlinCompiler + ECJ + D8 |
+| **Kotlin** | `.kt` | ✅ | ✅ | OnDeviceKotlinCompiler lowering + ECJ + D8 |
 | **Java** | `.java` | ✅ | ✅ | ECJ + `:java-compiler-compat` + D8 / JAR |
-| **XML** | `.xml` | ✅ | ✅ | Visual Layout Designer + `AndroidBinaryXmlCompiler` / `AAPT2` |
+| **XML** | `.xml` | ✅ | ✅ | Visual Layout Designer + `AndroidBinaryXmlCompiler` / `AAPT2Wrapper` |
 | **Dart / Flutter** | `.dart` | ✅ | ✅ | `pubspec.yaml` validation + Flutter ZIP + `pub.dev` |
-| **Rust** | `.rs` | ✅ | ✅ | Diagnostics + `cargo check/build/test` + `crates.io` |
+| **Rust** | `.rs` | ✅ | ✅ | Diagnostics + Rust Cargo `.zip` bundle + `crates.io` |
 | **TOML (`Cargo.toml`)** | `.toml` | ✅ | ✅ | Rust crate dependency sync (`crates.io`) |
 | **Gradle / KTS** | `.gradle`, `.gradle.kts` | ✅ | ✅ | Maven / Google Maven dependency sync |
 | **JSON** | `.json` | ✅ | ✅ | Library metadata & AI Skills import/export |
@@ -175,8 +173,8 @@ Defined in [`TemplateManager.kt`](./app/src/main/java/com/omnidroid/ide/template
 | 15 | `java_app` | Java Application | Kotlin / Java | 21 | Executable `.jar` |
 | 16 | `java_lib` | Java Library | Kotlin / Java | 21 | `.jar` |
 | 17 | `flutter` | Basic Flutter | Dart | 21 | Flutter `.zip` |
-| 18 | `rust_cli` | Rust CLI App | Rust | 21 | Rust Cargo `.tar.gz` |
-| 19 | `rust_lib` | Rust Library Crate | Rust | 21 | Rust Cargo `.tar.gz` |
+| 18 | `rust_cli` | Rust CLI App | Rust | 21 | Rust Cargo `.zip` |
+| 19 | `rust_lib` | Rust Library Crate | Rust | 21 | Rust Cargo `.zip` |
 | 20 | `rust_android` | Rust Android JNI | Rust + Kotlin | 24 | APK / AAB + JNI |
 
 > [!TIP]
@@ -334,8 +332,8 @@ OmniDroid-Studio/
 ### Quick Links
 
 - [`builds/VERSIONS.md`](./builds/VERSIONS.md) — Full rolling release changelog and checksums.
-- [`builds/debug/OmniDroid-Studio-v2.6.1-debug.apk`](./builds/debug/OmniDroid-Studio-v2.6.1-debug.apk) — Latest signed Debug APK.
-- [`app/build.gradle.kts`](./app/build.gradle.kts) — Build config (`2.6.1`) and `archiveDebugApk` task.
+- [`app/build.gradle.kts`](./app/build.gradle.kts) — Build config (`2.6.1`), `R8` release minification, and `archiveDebugApk` task.
+- [`app/src/main/assets/sdk/sdk-catalog.json`](./app/src/main/assets/sdk/sdk-catalog.json) — Bundled offline helper toolchain catalog.
 - [`gradle/libs.versions.toml`](./gradle/libs.versions.toml) — Dependency version catalog.
 - [`app/src/main/AndroidManifest.xml`](./app/src/main/AndroidManifest.xml) — Manifest and permissions.
 - [`app/src/main/res/values/strings.xml`](./app/src/main/res/values/strings.xml) — String resources.
@@ -346,16 +344,14 @@ OmniDroid-Studio/
 
 ## 🚀 Installation & Building from Source
 
-### Option 1: Install the Debug APK
+### Option 1: Build and Install Locally
 
-1. Download [`OmniDroid-Studio-v2.6.1-debug.apk`](./builds/debug/OmniDroid-Studio-v2.6.1-debug.apk) to an Android device (Android 7.0+).
-2. Optionally verify its `SHA-256` checksum:
-   ```bash
-   sha256sum OmniDroid-Studio-v2.6.1-debug.apk
-   # 082d4b454326e3171d3109c4098a3f326348db5f28fbb9f5b8575621d45d2081
-   ```
-3. Allow installation from your file source and install the APK.
-4. Open the **SDK Manager** inside the app to download essential toolchains (`android_sdk`, `android_build_tools`, `java_jdk`, `kotlin_compiler`, etc.) for your project type.
+> [!NOTE]
+> The prebuilt APK (`builds/debug/OmniDroid-Studio-v2.6.1-debug.apk`) is not committed to the repository; it is generated locally when you run `./gradlew :app:assembleDebug` (use `./gradlew :app:assembleRelease` for best Compose scrolling performance with `R8`).
+
+1. Build the APK from source and install it on an Android device (Android 7.0+ to run; Android 8.0 / API 26+ required for in-app `D8/R8` dexing).
+2. Allow installation from your file source and install the APK.
+3. Open the **SDK Manager** inside the app to download required external toolchains (e.g. `android_sdk`) for your project type.
 
 > [!IMPORTANT]
 > `builds/debug/` keeps **only the latest release APK**; `archiveDebugApk` in [`app/build.gradle.kts`](./app/build.gradle.kts) atomically replaces older builds.

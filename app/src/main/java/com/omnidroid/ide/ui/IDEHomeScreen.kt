@@ -1276,7 +1276,10 @@ fun IDEHomeScreen(
 
         val theme = LocalAppTheme.current
         val density = LocalDensity.current
-        val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+        val imeInsets = WindowInsets.ime
+        val isImeVisible by remember(imeInsets, density) {
+            derivedStateOf { imeInsets.getBottom(density) > 0 }
+        }
         val bottomBarClearance = if (isImeVisible) 12.dp else 96.dp
         val saveableStateHolder = rememberSaveableStateHolder()
         val tabAlpha = remember { Animatable(1f) }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -65,7 +66,7 @@ fun TerminalShellPanel(
     }
 
     LaunchedEffect(filteredLines.size, isAutoScroll, searchQuery) {
-        if (isAutoScroll && searchQuery.isBlank() && filteredLines.isNotEmpty()) {
+        if (isAutoScroll && searchQuery.isBlank() && filteredLines.isNotEmpty() && !listState.isScrollInProgress) {
             listState.animateScrollToItem(filteredLines.size - 1)
         }
     }
@@ -292,9 +293,13 @@ fun TerminalShellPanel(
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                items(filteredLines) { line ->
-                    val clickableError = viewModel.parseClickableError(line)
-                    val styledLine = formatTerminalLine(line, searchQuery)
+                itemsIndexed(
+                    items = filteredLines,
+                    key = { idx, line -> "${idx}_${line.hashCode()}" },
+                    contentType = { _, _ -> "terminal_line" }
+                ) { _, line ->
+                    val clickableError = remember(line) { viewModel.parseClickableError(line) }
+                    val styledLine = remember(line, searchQuery) { formatTerminalLine(line, searchQuery) }
                     if (clickableError != null) {
                         Text(
                             text = styledLine,
@@ -462,16 +467,23 @@ fun TerminalShellPanel(
     }
 }
 
+private val TERMINAL_LOCATION_REGEX = Regex(".*\\.(kt|java|xml|dart|rs|toml):\\d+.*")
+private val TERMINAL_ERROR_RED = Color(0xFFFF5252)
+private val TERMINAL_WARN_AMBER = Color(0xFFFFD54F)
+private val TERMINAL_SUCCESS_GREEN = Color(0xFF00E676)
+private val TERMINAL_RUST_NOTE_CYAN = Color(0xFF80D8FF)
+private val TERMINAL_PROMPT_MINT = Color(0xFF69F0AE)
+
 internal fun formatTerminalLine(line: String, highlightQuery: String = ""): AnnotatedString {
-    val errorRed = Color(0xFFFF5252)
-    val warnAmber = Color(0xFFFFD54F)
-    val successGreen = Color(0xFF00E676)
-    val rustNoteCyan = Color(0xFF80D8FF)
-    val promptMint = Color(0xFF69F0AE)
+    val errorRed = TERMINAL_ERROR_RED
+    val warnAmber = TERMINAL_WARN_AMBER
+    val successGreen = TERMINAL_SUCCESS_GREEN
+    val rustNoteCyan = TERMINAL_RUST_NOTE_CYAN
+    val promptMint = TERMINAL_PROMPT_MINT
 
     return buildAnnotatedString {
         val lower = line.lowercase()
-        val isLocation = line.matches(Regex(".*\\.(kt|java|xml|dart|rs|toml):\\d+.*"))
+        val isLocation = TERMINAL_LOCATION_REGEX.matches(line)
         val isRustError = lower.contains("error[e") || line.trimStart().startsWith("error:")
         val isRustWarning = line.trimStart().startsWith("warning:") || line.contains(": warning:", ignoreCase = true)
         val isRustNote = line.trimStart().startsWith("note:") || line.trimStart().startsWith("help:") || line.trimStart().startsWith("-->")

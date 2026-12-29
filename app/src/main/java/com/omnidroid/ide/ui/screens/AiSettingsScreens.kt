@@ -53,8 +53,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val TOKEN_NUMBER_FORMAT: ThreadLocal<NumberFormat> =
+    ThreadLocal.withInitial { NumberFormat.getNumberInstance(Locale.US) }
+
 private fun formatTokenCount(tokens: Long): String {
-    return NumberFormat.getNumberInstance(Locale.US).format(tokens)
+    return TOKEN_NUMBER_FORMAT.get()?.format(tokens) ?: tokens.toString()
 }
 
 @Composable

@@ -11,9 +11,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -142,17 +149,70 @@ fun CodeEditorView(
         textFieldValue.text.take(safeIdx).count { it == '\n' } + 1
     }
 
-    // Autocomplete detection powered by CodeCompletionEngine (LSP-like context suggestions)
-    val currentWord = remember(cursorIndex, textFieldValue.text) {
+    // Autocomplete detection powered by CodeCompletionEngine (VSCode-like IntelliSense)
+    val prefixInfo = remember(cursorIndex, textFieldValue.text, language) {
         val safeIdx = cursorIndex.coerceIn(0, textFieldValue.text.length)
         val textBeforeCursor = textFieldValue.text.take(safeIdx)
-        val match = Regex("[A-Za-z0-9_]+$").find(textBeforeCursor)
-        match?.value ?: ""
+        CodeCompletionEngine.computePrefixRange(textBeforeCursor, language)
+    }
+    val currentWord = prefixInfo.second
+
+    var dismissedAtCursor by remember(fileId) { mutableIntStateOf(-1) }
+    var selectedSuggestionIndex by remember(fileId) { mutableIntStateOf(0) }
+    val suggestionListState = rememberLazyListState()
+
+    val isCompletionTrigger = currentWord.isNotEmpty() && (
+        currentWord.length >= 1 && (
+            currentWord[0].isLetterOrDigit() ||
+                currentWord[0] == '_' ||
+                (language == Language.XML && (currentWord[0] == '<' || currentWord[0] == '@')) ||
+                (language == Language.RUST && (currentWord[0] == '#' || currentWord[0] == '!'))
+            )
+        )
+
+    val autocompleteItems = remember(cursorIndex, textFieldValue.text, language, enableAutoComplete, dismissedAtCursor, isCompletionTrigger) {
+        if (!enableAutoComplete || !isCompletionTrigger || cursorIndex == dismissedAtCursor) {
+            emptyList()
+        } else {
+            CodeCompletionEngine.getSuggestions(textFieldValue.text, cursorIndex, language)
+        }
     }
 
-    val autocompleteItems = remember(cursorIndex, textFieldValue.text, language, enableAutoComplete) {
-        if (!enableAutoComplete || currentWord.length < 2) emptyList()
-        else CodeCompletionEngine.getSuggestions(textFieldValue.text, cursorIndex, language)
+    LaunchedEffect(autocompleteItems.size, currentWord) {
+        if (selectedSuggestionIndex !in autocompleteItems.indices) {
+            selectedSuggestionIndex = 0
+        } else if (currentWord.isNotEmpty()) {
+            selectedSuggestionIndex = 0
+        }
+    }
+
+    LaunchedEffect(selectedSuggestionIndex, autocompleteItems.size) {
+        if (selectedSuggestionIndex in autocompleteItems.indices) {
+            runCatching { suggestionListState.animateScrollToItem(selectedSuggestionIndex) }
+        }
+    }
+
+    val applyCompletion: (CodeCompletionItem) -> Unit = { item ->
+        val currentText = textFieldValue.text
+        val safeCursor = textFieldValue.selection.start.coerceIn(0, currentText.length)
+        val textBefore = currentText.take(safeCursor)
+        val (prefixStart, _) = CodeCompletionEngine.computePrefixRange(textBefore, language)
+        val (cleanInsert, cursorOffset) = CodeCompletionEngine.resolveSnippet(item.insertText)
+
+        val newText = currentText.substring(0, prefixStart.coerceIn(0, safeCursor)) +
+            cleanInsert +
+            currentText.substring(safeCursor)
+
+        val newPos = (prefixStart + cursorOffset).coerceIn(0, newText.length)
+        historyStack.add(currentText)
+        if (historyStack.size > 100) historyStack.removeAt(0)
+        redoStack.clear()
+        lastUndoCommitTimeMs = System.currentTimeMillis()
+        lastDispatchedText = newText
+        dismissedAtCursor = newPos
+        selectedSuggestionIndex = 0
+        textFieldValue = TextFieldValue(newText, TextRange(newPos))
+        onContentChange(newText)
     }
 
     // Keymap State & Action Helpers
@@ -649,89 +709,166 @@ fun CodeEditorView(
             }
         }
 
-        // Autocomplete suggestions bar (Intelligent LSP-like suggestions)
+        // Autocomplete suggestions popup (VSCode-style IntelliSense list)
         if (autocompleteItems.isNotEmpty()) {
+            val safeSelectedIdx = selectedSuggestionIndex.coerceIn(0, autocompleteItems.lastIndex)
             Surface(
                 color = theme.surface,
-                shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth().border(0.5.dp, theme.keywordColor)
+                shadowElevation = 8.dp,
+                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(0.75.dp, theme.keywordColor.copy(alpha = 0.6f), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                    .testTag("editor_autocomplete_popup")
             ) {
-                LazyRow(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(autocompleteItems) { item ->
-                        val kindColor = when (item.kind) {
-                            CompletionItemKind.FUNCTION -> theme.functionColor
-                            CompletionItemKind.CLASS -> theme.typeColor
-                            CompletionItemKind.VARIABLE, CompletionItemKind.PROPERTY -> theme.annotationColor
-                            CompletionItemKind.KEYWORD -> theme.keywordColor
-                            CompletionItemKind.SNIPPET -> Color(0xFF64B5F6)
-                            CompletionItemKind.RESOURCE -> Color(0xFFFFB74D)
-                        }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Compact VSCode-style header
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(theme.background.copy(alpha = 0.65f))
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${language.displayName} • ${autocompleteItems.size} suggestion(s)  •  Enter/Tab to accept",
+                            style = TextStyle(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                color = theme.lineNumberColor
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "✕",
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = theme.lineNumberColor
+                            ),
+                            modifier = Modifier
+                                .clickable { dismissedAtCursor = cursorIndex }
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
 
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = theme.currentLineBackground,
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, kindColor.copy(alpha = 0.5f)),
-                            modifier = Modifier.clickable {
-                                // Insert suggestion smoothly replacing current typing word prefix
-                                val currentText = textFieldValue.text
-                                val safeCursor = cursorIndex.coerceIn(0, currentText.length)
-                                val textBefore = currentText.take(safeCursor)
-                                val wordMatch = Regex("([A-Za-z0-9_]+)$").find(textBefore)
-                                val prefixLength = wordMatch?.value?.length ?: 0
-                                val cleanInsert = item.insertText.replace("$1", "").replace("$2", "")
-
-                                val newText = currentText.substring(0, safeCursor - prefixLength) +
-                                        cleanInsert +
-                                        currentText.substring(safeCursor)
-
-                                val newPos = safeCursor - prefixLength + cleanInsert.length
-                                historyStack.add(textFieldValue.text)
-                                textFieldValue = TextFieldValue(newText, TextRange(newPos))
-                                onContentChange(newText)
+                    LazyColumn(
+                        state = suggestionListState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 172.dp)
+                    ) {
+                        itemsIndexed(
+                            items = autocompleteItems,
+                            key = { idx, item -> "${item.kind.name}:${item.label}:$idx" }
+                        ) { idx, item ->
+                            val isSelected = idx == safeSelectedIdx
+                            val kindColor = when (item.kind) {
+                                CompletionItemKind.FUNCTION -> theme.functionColor
+                                CompletionItemKind.CLASS -> theme.typeColor
+                                CompletionItemKind.VARIABLE, CompletionItemKind.PROPERTY -> theme.annotationColor
+                                CompletionItemKind.KEYWORD -> theme.keywordColor
+                                CompletionItemKind.SNIPPET -> Color(0xFF64B5F6)
+                                CompletionItemKind.RESOURCE -> Color(0xFFFFB74D)
                             }
-                        ) {
+
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (isSelected) theme.keywordColor.copy(alpha = 0.18f)
+                                        else Color.Transparent
+                                    )
+                                    .clickable {
+                                        selectedSuggestionIndex = idx
+                                        applyCompletion(item)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                // Left active selection indicator (VSCode style)
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.dp)
+                                        .height(18.dp)
+                                        .background(
+                                            if (isSelected) theme.keywordColor else Color.Transparent,
+                                            RoundedCornerShape(2.dp)
+                                        )
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+
+                                // Kind icon badge
                                 Surface(
                                     shape = RoundedCornerShape(3.dp),
-                                    color = kindColor.copy(alpha = 0.2f),
-                                    modifier = Modifier.padding(end = 6.dp)
+                                    color = kindColor.copy(alpha = if (isSelected) 0.30f else 0.18f),
+                                    modifier = Modifier.width(30.dp)
                                 ) {
                                     Text(
-                                        text = item.kind.label.take(2).uppercase(),
+                                        text = item.kind.badge,
                                         style = TextStyle(
                                             fontFamily = FontFamily.Monospace,
-                                            fontSize = 9.sp,
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = kindColor
+                                            color = kindColor,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                         ),
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp)
                                     )
                                 }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
                                 Text(
                                     text = item.label,
                                     style = TextStyle(
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = theme.textColor
-                                    )
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
+
                                 if (item.detail.isNotBlank()) {
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = item.detail,
                                         style = TextStyle(
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 10.sp,
                                             color = theme.lineNumberColor
-                                        )
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
                                     )
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+
+                                if (isSelected) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(3.dp),
+                                        color = theme.keywordColor.copy(alpha = 0.22f)
+                                    ) {
+                                        Text(
+                                            text = "↵ Enter",
+                                            style = TextStyle(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = theme.keywordColor
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -923,6 +1060,24 @@ fun CodeEditorView(
                     readOnly = !isEditorActive,
                     onValueChange = { newValue ->
                         val prevText = textFieldValue.text
+                        val prevCursor = textFieldValue.selection.start
+                        // Intercept soft-keyboard Enter (IME inserts '\n') when VSCode-like popup is active
+                        val isSoftEnterInsert = newValue.text.length == prevText.length + 1 &&
+                            newValue.selection.collapsed &&
+                            newValue.selection.start == prevCursor + 1 &&
+                            newValue.text.getOrNull(prevCursor) == '\n'
+                        if (isSoftEnterInsert &&
+                            enableAutoComplete &&
+                            autocompleteItems.isNotEmpty() &&
+                            prevCursor != dismissedAtCursor
+                        ) {
+                            val idx = selectedSuggestionIndex.coerceIn(0, autocompleteItems.lastIndex)
+                            applyCompletion(autocompleteItems[idx])
+                            return@BasicTextField
+                        }
+                        if (dismissedAtCursor != -1 && newValue.selection.start != dismissedAtCursor) {
+                            dismissedAtCursor = -1
+                        }
                         textFieldValue = newValue
                         if (newValue.text != prevText) {
                             val now = System.currentTimeMillis()
@@ -1021,6 +1176,32 @@ fun CodeEditorView(
                                         )
                                     }
                                 }
+                            }
+                        }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && enableAutoComplete && autocompleteItems.isNotEmpty() && cursorIndex != dismissedAtCursor) {
+                                when (event.key) {
+                                    Key.Enter, Key.NumPadEnter, Key.Tab -> {
+                                        val idx = selectedSuggestionIndex.coerceIn(0, autocompleteItems.lastIndex)
+                                        applyCompletion(autocompleteItems[idx])
+                                        true
+                                    }
+                                    Key.DirectionDown -> {
+                                        selectedSuggestionIndex = (selectedSuggestionIndex + 1) % autocompleteItems.size
+                                        true
+                                    }
+                                    Key.DirectionUp -> {
+                                        selectedSuggestionIndex = if (selectedSuggestionIndex <= 0) autocompleteItems.lastIndex else selectedSuggestionIndex - 1
+                                        true
+                                    }
+                                    Key.Escape -> {
+                                        dismissedAtCursor = cursorIndex
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            } else {
+                                false
                             }
                         }
                         .testTag("code_editor_text_field")
@@ -1202,42 +1383,6 @@ fun CodeEditorView(
         }
     }
 }
-}
-
-private fun getSuggestionsForLanguage(word: String, language: Language): List<String> {
-    val w = word.lowercase()
-    val pool = when (language) {
-        Language.KOTLIN -> listOf(
-            "remember", "mutableStateOf", "mutableIntStateOf", "Modifier", "fillMaxSize",
-            "padding", "Scaffold", "Column", "Row", "Box", "Text", "Button", "Card",
-            "LazyColumn", "items", "IconButton", "Icon", "Spacer", "height", "width",
-            "dp", "sp", "Color", "MaterialTheme", "override", "suspend", "data class",
-            "viewModelScope", "launch", "StateFlow", "collectAsState"
-        )
-        Language.JAVA -> listOf(
-            "public", "private", "protected", "static", "final", "void", "String",
-            "int", "boolean", "Override", "findViewById", "setOnClickListener",
-            "Toast", "makeToast", "Activity", "Bundle", "onCreate"
-        )
-        Language.DART -> listOf(
-            "Widget", "BuildContext", "StatelessWidget", "StatefulWidget", "setState",
-            "Scaffold", "AppBar", "Center", "Column", "Row", "Text", "Icon",
-            "FloatingActionButton", "MaterialApp", "ThemeData", "Colors"
-        )
-        Language.RUST -> listOf(
-            "fn", "pub fn", "let mut", "struct", "enum", "impl", "trait", "match",
-            "println!", "format!", "vec!", "Result", "Option", "Some", "None",
-            "String", "Vec", "HashMap", "async fn", "await", "serde", "unwrap_or"
-        )
-        Language.XML -> listOf(
-            "layout_width=\"match_parent\"", "layout_height=\"wrap_content\"",
-            "android:id=\"@+id/", "android:text=\"", "android:textColor=\"#FFFFFF\"",
-            "android:orientation=\"vertical\"", "android:gravity=\"center\""
-        )
-        else -> listOf("build", "import", "version", "implementation")
-    }
-
-    return pool.filter { it.lowercase().startsWith(w) || it.lowercase().contains(w) }.take(6)
 }
 
 private fun formatCode(code: String, language: Language): String {
