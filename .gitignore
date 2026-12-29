@@ -19,3 +19,7 @@ debug.keystore
 *-debug.log
 
 
+
+java-compiler-compat/build/
+debug.keystore
+my-upload-key.jks
