@@ -672,219 +672,38 @@ fun CodeEditorView(
 
         // Find & Replace Banner
         if (showFindReplace) {
-            Surface(
-                color = theme.surface,
-                modifier = Modifier.fillMaxWidth().border(1.dp, theme.lineNumberColor)
-            ) {
-                Column(modifier = Modifier.padding(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = findQuery,
-                            onValueChange = { findQuery = it },
-                            placeholder = { Text("Find...", color = theme.lineNumberColor, fontSize = 12.sp) },
-                            textStyle = TextStyle(color = theme.textColor, fontSize = 12.sp),
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            singleLine = true
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        OutlinedTextField(
-                            value = replaceQuery,
-                            onValueChange = { replaceQuery = it },
-                            placeholder = { Text("Replace...", color = theme.lineNumberColor, fontSize = 12.sp) },
-                            textStyle = TextStyle(color = theme.textColor, fontSize = 12.sp),
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            singleLine = true
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Button(
-                            onClick = {
-                                if (findQuery.isNotEmpty()) {
-                                    val newText = textFieldValue.text.replace(findQuery, replaceQuery)
-                                    historyStack.add(textFieldValue.text)
-                                    lastDispatchedText = newText
-                                    textFieldValue = TextFieldValue(newText)
-                                    onContentChange(newText)
-                                }
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            modifier = Modifier.height(36.dp)
-                        ) {
-                            Text("All", fontSize = 11.sp, maxLines = 1, softWrap = false)
-                        }
+            EditorFindReplaceBar(
+                findQuery = findQuery,
+                replaceQuery = replaceQuery,
+                theme = theme,
+                onFindQueryChange = { findQuery = it },
+                onReplaceQueryChange = { replaceQuery = it },
+                onReplaceAll = {
+                    if (findQuery.isNotEmpty()) {
+                        val newText = textFieldValue.text.replace(findQuery, replaceQuery)
+                        historyStack.add(textFieldValue.text)
+                        lastDispatchedText = newText
+                        textFieldValue = TextFieldValue(newText)
+                        onContentChange(newText)
                     }
                 }
-            }
+            )
         }
 
         // Autocomplete suggestions popup (VSCode-style IntelliSense list)
         if (autocompleteItems.isNotEmpty()) {
-            val safeSelectedIdx = selectedSuggestionIndex.coerceIn(0, autocompleteItems.lastIndex)
-            Surface(
-                color = theme.surface,
-                shadowElevation = 8.dp,
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(0.75.dp, theme.keywordColor.copy(alpha = 0.6f), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                    .testTag("editor_autocomplete_popup")
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // Compact VSCode-style header
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(theme.background.copy(alpha = 0.65f))
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "${language.displayName} • ${autocompleteItems.size} suggestion(s)  •  Enter/Tab to accept",
-                            style = TextStyle(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
-                                color = theme.lineNumberColor
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "✕",
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = theme.lineNumberColor
-                            ),
-                            modifier = Modifier
-                                .clickable { dismissedAtCursor = cursorIndex }
-                                .padding(horizontal = 6.dp, vertical = 1.dp)
-                        )
-                    }
-
-                    LazyColumn(
-                        state = suggestionListState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 172.dp)
-                    ) {
-                        itemsIndexed(
-                            items = autocompleteItems,
-                            key = { idx, item -> "${item.kind.name}:${item.label}:$idx" }
-                        ) { idx, item ->
-                            val isSelected = idx == safeSelectedIdx
-                            val kindColor = when (item.kind) {
-                                CompletionItemKind.FUNCTION -> theme.functionColor
-                                CompletionItemKind.CLASS -> theme.typeColor
-                                CompletionItemKind.VARIABLE, CompletionItemKind.PROPERTY -> theme.annotationColor
-                                CompletionItemKind.KEYWORD -> theme.keywordColor
-                                CompletionItemKind.SNIPPET -> Color(0xFF64B5F6)
-                                CompletionItemKind.RESOURCE -> Color(0xFFFFB74D)
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        if (isSelected) theme.keywordColor.copy(alpha = 0.18f)
-                                        else Color.Transparent
-                                    )
-                                    .clickable {
-                                        selectedSuggestionIndex = idx
-                                        applyCompletion(item)
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Left active selection indicator (VSCode style)
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.dp)
-                                        .height(18.dp)
-                                        .background(
-                                            if (isSelected) theme.keywordColor else Color.Transparent,
-                                            RoundedCornerShape(2.dp)
-                                        )
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-
-                                // Kind icon badge
-                                Surface(
-                                    shape = RoundedCornerShape(3.dp),
-                                    color = kindColor.copy(alpha = if (isSelected) 0.30f else 0.18f),
-                                    modifier = Modifier.width(30.dp)
-                                ) {
-                                    Text(
-                                        text = item.kind.badge,
-                                        style = TextStyle(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = kindColor,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Text(
-                                    text = item.label,
-                                    style = TextStyle(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = theme.textColor
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-
-                                if (item.detail.isNotBlank()) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = item.detail,
-                                        style = TextStyle(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 10.sp,
-                                            color = theme.lineNumberColor
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                } else {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-
-                                if (isSelected) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(3.dp),
-                                        color = theme.keywordColor.copy(alpha = 0.22f)
-                                    ) {
-                                        Text(
-                                            text = "↵ Enter",
-                                            style = TextStyle(
-                                                fontFamily = FontFamily.Monospace,
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = theme.keywordColor
-                                            ),
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            EditorAutocompletePopup(
+                language = language,
+                items = autocompleteItems,
+                selectedIndex = selectedSuggestionIndex,
+                listState = suggestionListState,
+                theme = theme,
+                onSelect = { idx, item ->
+                    selectedSuggestionIndex = idx
+                    applyCompletion(item)
+                },
+                onDismiss = { dismissedAtCursor = cursorIndex }
+            )
         }
 
         // Main Code Editor Area (Docked Gutter on Left + Synchronized Vertical/Horizontal Code Area)
@@ -1266,176 +1085,33 @@ fun CodeEditorView(
 
         // Cursor-line Live Diagnostics Strip (with Quick-Fix & Prev/Next issue stepping)
         if (showDiagnosticsOverlay && diagnostics.isNotEmpty()) {
-            val lineDiags = diagnosticsByLine[activeLine].orEmpty()
-            val featuredDiag = lineDiags.firstOrNull { it.severity == DiagnosticSeverity.ERROR }
-                ?: lineDiags.firstOrNull()
-            val accentColor = when {
-                featuredDiag?.severity == DiagnosticSeverity.ERROR -> Color(0xFFFF5252)
-                featuredDiag != null -> Color(0xFFFFB300)
-                diagnostics.any { it.severity == DiagnosticSeverity.ERROR } -> Color(0xFFFF8A80)
-                else -> Color(0xFFFFD54F)
-            }
-
-            Surface(
-                color = theme.surface,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(0.5.dp, accentColor.copy(alpha = 0.45f))
-                    .testTag("editor_cursor_diagnostic_bar")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        if (featuredDiag?.severity == DiagnosticSeverity.ERROR || diagnostics.any { it.severity == DiagnosticSeverity.ERROR }) {
-                            Icons.Default.ErrorOutline
-                        } else {
-                            Icons.Default.WarningAmber
-                        },
-                        contentDescription = "Diagnostic status",
-                        tint = accentColor,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (featuredDiag != null) {
-                            "L${featuredDiag.line}:${featuredDiag.column} — ${featuredDiag.message}"
-                        } else {
-                            "${diagnostics.size} diagnostic(s) in file (L:$activeLine)"
-                        },
-                        color = theme.textColor,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                if (featuredDiag != null) {
-                                    showDiagnosticsSheet = true
-                                } else {
-                                    diagnostics.firstOrNull()?.let { onJumpToLine(it.line) }
-                                }
-                            }
-                    )
-
-                    if (featuredDiag?.quickFix != null) {
-                        TextButton(
-                            onClick = { onApplyQuickFix(featuredDiag) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("editor_quick_fix_button")
-                        ) {
-                            Text(
-                                text = "إصلاح سريع",
-                                color = Color(0xFF69F0AE),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = {
-                            val sorted = diagnostics.sortedBy { it.line }
-                            val prev = sorted.lastOrNull { it.line < activeLine } ?: sorted.last()
-                            onJumpToLine(prev.line)
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("editor_prev_issue_btn")
-                    ) {
-                        Icon(
-                            Icons.Default.KeyboardArrowUp,
-                            contentDescription = "Previous issue",
-                            tint = theme.textColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            val sorted = diagnostics.sortedBy { it.line }
-                            val next = sorted.firstOrNull { it.line > activeLine } ?: sorted.first()
-                            onJumpToLine(next.line)
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("editor_next_issue_btn")
-                    ) {
-                        Icon(
-                            Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Next issue",
-                            tint = theme.textColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
+            EditorDiagnosticsStrip(
+                diagnostics = diagnostics,
+                diagnosticsByLine = diagnosticsByLine,
+                activeLine = activeLine,
+                theme = theme,
+                onOpenDiagnosticsSheet = { showDiagnosticsSheet = true },
+                onApplyQuickFix = onApplyQuickFix,
+                onJumpToLine = onJumpToLine
+            )
         }
 
         // Floating Programmer Symbol Bar for Mobile Typing
-        Surface(
-            color = theme.surface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(0.5.dp, theme.lineNumberColor.copy(alpha = 0.5f))
-                .testTag("editor_symbol_shortcut_bar")
-        ) {
-            val symbols = if (language == Language.RUST) {
-                listOf("::", "->", "=>", "&", "&mut ", "'", "#", "!", "{", "}", "(", ")", ";", "<", ">", "=", "\"", ":", ".", ",", "[", "]")
-            } else {
-                listOf("{", "}", "(", ")", ";", "<", ">", "=", "\"", "'", ":", ".", ",", "!", "&", "|", "->", "$", "[", "]")
+        EditorSymbolBar(
+            language = language,
+            theme = theme,
+            onInsertSymbol = { sym ->
+                val currentText = textFieldValue.text
+                val insertIndex = cursorIndex.coerceIn(0, currentText.length)
+                val newText = currentText.substring(0, insertIndex) + sym + currentText.substring(insertIndex)
+                historyStack.add(currentText)
+                if (historyStack.size > 100) historyStack.removeAt(0)
+                lastUndoCommitTimeMs = System.currentTimeMillis()
+                lastDispatchedText = newText
+                textFieldValue = TextFieldValue(newText, TextRange(insertIndex + sym.length))
+                onContentChange(newText)
             }
-            LazyRow(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(symbols) { sym ->
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = theme.currentLineBackground,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 38.dp, minHeight = 36.dp)
-                            .clickable {
-                                val currentText = textFieldValue.text
-                                val insertIndex = cursorIndex.coerceIn(0, currentText.length)
-                                val newText = currentText.substring(0, insertIndex) + sym + currentText.substring(insertIndex)
-                                historyStack.add(currentText)
-                                if (historyStack.size > 100) historyStack.removeAt(0)
-                                lastUndoCommitTimeMs = System.currentTimeMillis()
-                                lastDispatchedText = newText
-                                textFieldValue = TextFieldValue(newText, TextRange(insertIndex + sym.length))
-                                onContentChange(newText)
-                            }
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = sym,
-                                style = TextStyle(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = theme.operatorColor
-                                ),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        )
     }
 }
 }
