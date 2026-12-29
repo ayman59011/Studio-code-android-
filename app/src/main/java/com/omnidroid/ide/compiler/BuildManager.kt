@@ -485,6 +485,32 @@ open class BuildManager(
                 emptyMap()
             }
 
+            if (depReport.verified.isNotEmpty()) {
+                val conflictReport = com.omnidroid.ide.dependencies.DependencyConflictAnalyzer.analyze(depReport.verified)
+                if (conflictReport.hasConflicts) {
+                    emitStdout("  [Deps] Detected ${conflictReport.conflicts.size} version conflict(s):")
+                    conflictReport.conflicts.forEach { c ->
+                        emitStdout("    ! ${c.moduleKey}: versions ${c.requestedVersions.joinToString(", ")} -> recommend ${c.recommendedVersion}")
+                    }
+                }
+            }
+
+            val incrementalJavaTarget = runCatching {
+                com.omnidroid.ide.data.SettingsManager.getInstance(context).settings.value.javaTargetVersion
+            }.getOrDefault("1.8")
+            val incrementalSnapshot = IncrementalBuildCache.computeSnapshot(
+                files = files,
+                buildType = buildType,
+                minSdk = project.minSdk,
+                javaTargetVersion = incrementalJavaTarget,
+                extraJarNames = (workspaceLocalJars + cachedDepJars).map { it.name }
+            )
+            val prevFileHashes = IncrementalBuildCache.loadFileHashes(dirs.incrementalDir)
+            if (prevFileHashes.isNotEmpty()) {
+                val delta = IncrementalBuildCache.computeDelta(prevFileHashes, incrementalSnapshot.fileHashes)
+                emitStdout("  [Incremental] ${delta.summary()}")
+            }
+
             steps[2] = steps[2].copy(
                 status = BuildStepStatus.COMPLETED,
                 durationMs = System.currentTimeMillis() - s3Start
@@ -717,6 +743,7 @@ open class BuildManager(
             emitStdout("SHA-256: $realSha256")
             emitStdout("==================================================")
 
+            runCatching { IncrementalBuildCache.saveSnapshot(dirs.incrementalDir, incrementalSnapshot) }
             File(dirs.logsDir, "build-log.txt").writeText(allLogs.joinToString("\n"))
             syncBuildArtifactsToDatabase(
                 project = project,
