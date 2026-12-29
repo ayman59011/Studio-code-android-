@@ -521,22 +521,22 @@ fun SdkPackageManagerScreen(
 
             // 3. Category Filter Row (single-line text chips)
             item {
+                val filters = remember(definitions.size) {
+                    listOf(
+                        "ALL" to "الكل (${definitions.size})",
+                        "ESSENTIAL" to "المطلوبة للتجميع",
+                        "ANDROID" to "Android & NDK",
+                        "JETPACK" to "AndroidX & Compose",
+                        "JAVA_KOTLIN" to "Java & Kotlin",
+                        "RUST" to "Rust & Cargo",
+                        "TOOLS_GRADLE" to "Gradle & AAPT2",
+                        "FLUTTER" to "Flutter & Dart"
+                    )
+                }
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    val filters = remember(definitions.size) {
-                        listOf(
-                            "ALL" to "الكل (${definitions.size})",
-                            "ESSENTIAL" to "المطلوبة للتجميع",
-                            "ANDROID" to "Android & NDK",
-                            "JETPACK" to "AndroidX & Compose",
-                            "JAVA_KOTLIN" to "Java & Kotlin",
-                            "RUST" to "Rust & Cargo",
-                            "TOOLS_GRADLE" to "Gradle & AAPT2",
-                            "FLUTTER" to "Flutter & Dart"
-                        )
-                    }
                     items(
                         items = filters,
                         key = { it.first },

@@ -1827,7 +1827,7 @@ fun SettingsScreen(
                     .statusBarsPadding()
                     .imePadding()
             ) {
-                IosTopBar(
+                IosHeaderBar(
                     title = "الطرفية والسجلات",
                     onBackClick = { currentSubScreen = SettingsSubScreen.MAIN }
                 )
@@ -1929,7 +1929,7 @@ fun SettingsScreen(
                     .statusBarsPadding()
                     .imePadding()
             ) {
-                IosTopBar(
+                IosHeaderBar(
                     title = "التشخيص والأمان والخصوصية",
                     onBackClick = { currentSubScreen = SettingsSubScreen.MAIN }
                 )
@@ -2002,7 +2002,7 @@ fun SettingsScreen(
                     .statusBarsPadding()
                     .imePadding()
             ) {
-                IosTopBar(
+                IosHeaderBar(
                     title = "اللغة والأداء البصري",
                     onBackClick = { currentSubScreen = SettingsSubScreen.MAIN }
                 )

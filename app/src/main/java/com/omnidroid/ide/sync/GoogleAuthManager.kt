@@ -48,7 +48,17 @@ object GoogleAuthManager {
         autoOnly: Boolean = false
     ): Result<FirebaseUser> {
         val credentialManager = CredentialManager.create(activity)
-        val serverClientId = activity.getString(R.string.default_web_client_id)
+        val webClientResId = activity.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            activity.packageName
+        )
+        if (webClientResId == 0) {
+            return Result.failure(
+                IllegalStateException("Google Sign-In is not configured (missing google-services.json / default_web_client_id).")
+            )
+        }
+        val serverClientId = activity.getString(webClientResId)
 
         val request = if (autoOnly) {
             val googleIdOption = GetGoogleIdOption.Builder()
