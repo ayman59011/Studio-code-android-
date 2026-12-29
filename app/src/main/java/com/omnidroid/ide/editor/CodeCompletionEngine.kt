@@ -38,7 +38,7 @@ object CodeCompletionEngine {
     private val JAVA_CLASS_REGEX = Regex("""(?:class|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)""")
 
     private val DART_CLASS_REGEX = Regex("""(?:abstract\s+)?(?:class|enum|mixin|extension)\s+([A-Za-z_][A-Za-z0-9_]*)""")
-    private val DART_VAR_REGEX = Regex("""(?:final|const|var|late\s+[A-Za-z0-9_<>?]+)\s+([A-Za-z_][A-Za-z0-9_]*)\s*[=;]""")
+    private val DART_VAR_REGEX = Regex("""(?:final|const|var|late(?:\s+final)?)\s+(?:[A-Za-z0-9_<>?]+\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*[=;]""")
     private val DART_FN_REGEX = Regex("""(?:void|Future<[^>]*>|Widget|String|int|double|bool|dynamic|List<[^>]*>|Map<[^>]*>)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)""")
 
     private val RUST_LET_REGEX = Regex("""let\s+(?:mut\s+)?([A-Za-z_][A-Za-z0-9_]*)""")
